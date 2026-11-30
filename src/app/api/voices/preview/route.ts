@@ -10,6 +10,7 @@ export async function POST(req: Request) {
       provider: body.provider || 'edge',
       voice: body.voice,
       speed: body.speed ? Number(body.speed) : 1.1,
+      pitchHz: body.pitchHz !== undefined ? Number(body.pitchHz) : undefined,
       text: body.text || 'Hey! This is how your stick-figure story will sound.',
     });
 

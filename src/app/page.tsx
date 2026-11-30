@@ -128,6 +128,8 @@ export default function StickShortsStudioPage() {
   const [ttsProvider, setTtsProvider] = useState<'auto' | 'edge' | 'google'>('auto');
   const [ttsVoice, setTtsVoice] = useState<string>('en-US-AndrewNeural');
   const [ttsSpeed, setTtsSpeed] = useState<number>(1.1);
+  const [ttsPitchHz, setTtsPitchHz] = useState<number>(0);
+  const [voiceCategory, setVoiceCategory] = useState<'all' | 'kids' | 'male' | 'female' | 'google'>('all');
   const [generateCaptions, setGenerateCaptions] = useState(true);
 
   const [logs, setLogs] = useState<string[]>([]);
@@ -410,6 +412,7 @@ export default function StickShortsStudioPage() {
           provider: providerForVoice,
           voice: ttsVoice,
           speed: ttsSpeed,
+          pitchHz: ttsPitchHz,
         }),
       });
       if (!res.ok) {
@@ -452,6 +455,7 @@ export default function StickShortsStudioPage() {
             provider: effectiveProvider,
             voice: ttsVoice,
             speed: ttsSpeed,
+            pitchHz: ttsPitchHz,
             generateCaptions,
           }),
         }
@@ -1407,7 +1411,7 @@ export default function StickShortsStudioPage() {
                         <option value="auto">
                           Auto ({hasGoogleKey ? 'Google Cloud for Google voices, Edge for free voices' : 'Free Edge TTS'})
                         </option>
-                        <option value="edge">Edge TTS (Free — 12 Voices, No API Key Needed)</option>
+                        <option value="edge">Edge TTS (Free — 28 Voices incl. Kids, No Key Needed)</option>
                         <option value="google">Google Cloud Text-to-Speech (Requires Key)</option>
                       </select>
                     </div>
@@ -1415,7 +1419,7 @@ export default function StickShortsStudioPage() {
                     <div>
                       <div className="mb-1.5 flex items-center justify-between">
                         <label className="text-xs font-semibold text-slate-700">
-                          Narrator Voice ({VOICE_CATALOG.length} Available)
+                          Narrator Voice ({VOICE_CATALOG.length} Presets)
                         </label>
                         <button
                           type="button"
@@ -1431,42 +1435,106 @@ export default function StickShortsStudioPage() {
                           Audition Voice
                         </button>
                       </div>
+
+                      {/* Voice Category Filter Pills */}
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'all' as const, label: 'All Voices' },
+                          { id: 'kids' as const, label: 'Kids & Youth' },
+                          { id: 'male' as const, label: 'Male' },
+                          { id: 'female' as const, label: 'Female' },
+                          { id: 'google' as const, label: 'Google Cloud' },
+                        ].map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => {
+                              setVoiceCategory(cat.id);
+                              if (cat.id !== 'all') {
+                                const firstMatch = VOICE_CATALOG.find((v) => v.category === cat.id);
+                                if (firstMatch) {
+                                  setTtsVoice(firstMatch.id);
+                                  setTtsPitchHz(firstMatch.defaultPitch ?? 0);
+                                }
+                              }
+                            }}
+                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              voiceCategory === cat.id
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        ))}
+                      </div>
+
                       <select
                         value={ttsVoice}
-                        onChange={(e) => setTtsVoice(e.target.value)}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setTtsVoice(nextId);
+                          const found = VOICE_CATALOG.find((v) => v.id === nextId);
+                          if (found) setTtsPitchHz(found.defaultPitch ?? 0);
+                        }}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800"
                       >
-                        <optgroup label="Free Edge TTS Voices (No Key Required)">
-                          {VOICE_CATALOG.filter((v) => v.provider === 'edge').map((v) => (
-                            <option key={v.id} value={v.id}>
-                              {v.label} — {v.gender} • {v.style}
-                            </option>
+                        {(
+                          [
+                            { cat: 'kids', heading: 'Kids & Youth (Free Edge TTS — Boy & Girl)' },
+                            { cat: 'male', heading: 'Male Narrators (Free Edge TTS)' },
+                            { cat: 'female', heading: 'Female Narrators (Free Edge TTS)' },
+                            { cat: 'google', heading: 'Google Cloud TTS (API Key Required)' },
+                          ] as const
+                        )
+                          .filter((g) => voiceCategory === 'all' || voiceCategory === g.cat)
+                          .map((group) => (
+                            <optgroup key={group.cat} label={group.heading}>
+                              {VOICE_CATALOG.filter((v) => v.category === group.cat).map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.label} — {v.gender} • {v.style}
+                                  {v.defaultPitch ? ` (+${v.defaultPitch}Hz)` : ''}
+                                </option>
+                              ))}
+                            </optgroup>
                           ))}
-                        </optgroup>
-                        <optgroup label="Google Cloud TTS Voices (API Key Required)">
-                          {VOICE_CATALOG.filter((v) => v.provider === 'google').map((v) => (
-                            <option key={v.id} value={v.id}>
-                              {v.label} — {v.gender} • {v.style}
-                            </option>
-                          ))}
-                        </optgroup>
                       </select>
                     </div>
 
-                    <div>
-                      <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
-                        <span>Speaking Speed</span>
-                        <span className="font-mono text-slate-900">{ttsSpeed.toFixed(2)}x</span>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
+                          <span>Speaking Speed</span>
+                          <span className="font-mono text-slate-900">{ttsSpeed.toFixed(2)}x</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.85}
+                          max={1.35}
+                          step={0.05}
+                          value={ttsSpeed}
+                          onChange={(e) => setTtsSpeed(Number(e.target.value))}
+                          className="w-full accent-slate-900"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={0.9}
-                        max={1.3}
-                        step={0.05}
-                        value={ttsSpeed}
-                        onChange={(e) => setTtsSpeed(Number(e.target.value))}
-                        className="w-full accent-slate-900"
-                      />
+
+                      <div>
+                        <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
+                          <span>Voice Pitch</span>
+                          <span className="font-mono text-slate-900">
+                            {ttsPitchHz >= 0 ? `+${ttsPitchHz}` : ttsPitchHz}Hz
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-30}
+                          max={60}
+                          step={2}
+                          value={ttsPitchHz}
+                          onChange={(e) => setTtsPitchHz(Number(e.target.value))}
+                          className="w-full accent-slate-900"
+                        />
+                      </div>
                     </div>
 
                     <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 cursor-pointer">

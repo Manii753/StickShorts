@@ -19,6 +19,7 @@ export async function POST(
       provider: body.provider || 'auto',
       voice: body.voice || undefined,
       speed: body.speed ? Number(body.speed) : undefined,
+      pitchHz: body.pitchHz !== undefined ? Number(body.pitchHz) : undefined,
       generateCaptions,
       onProgress: (msg: string) => logs.push(msg),
     });

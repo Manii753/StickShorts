@@ -7,6 +7,7 @@ function parseArgs(argv) {
   let provider = 'auto';
   let voice = '';
   let speed = undefined;
+  let pitchHz = undefined;
 
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
@@ -16,18 +17,20 @@ function parseArgs(argv) {
       voice = args[++i];
     } else if (token === '--speed' && args[i + 1]) {
       speed = Number(args[++i]);
+    } else if (token === '--pitch' && args[i + 1]) {
+      pitchHz = Number(args[++i]);
     } else if (!token.startsWith('-') && !projectName) {
       projectName = token;
     }
   }
 
-  return { projectName, provider, voice, speed };
+  return { projectName, provider, voice, speed, pitchHz };
 }
 
 async function main() {
-  const { projectName, provider, voice, speed } = parseArgs(process.argv);
+  const { projectName, provider, voice, speed, pitchHz } = parseArgs(process.argv);
   if (!projectName) {
-    console.error('Usage: npm run audio -- <project_name> [--provider auto|google|edge] [--voice <voice>] [--speed 1.1]');
+    console.error('Usage: npm run audio -- <project_name> [--provider auto|google|edge] [--voice <voice>] [--speed 1.1] [--pitch 0]');
     process.exit(1);
   }
 
@@ -35,6 +38,7 @@ async function main() {
     provider,
     voice: voice || undefined,
     speed,
+    pitchHz,
     onProgress: (msg) => console.log(`[audio] ${msg}`),
   });
 
