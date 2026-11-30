@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env
+.env.local
+projects/*/audio/
+projects/*/output/
+!projects/*/output/.gitkeep
+!projects/*/images/.gitkeep
+*.log

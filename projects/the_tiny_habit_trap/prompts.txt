@@ -1,0 +1,24 @@
+PROJECT: The Tiny Habit Trap
+TOTAL SCENES: 5
+SAVE IMAGES AS: images/scene_1.png ... images/scene_5.png
+========================================================================
+
+[Scene 1]
+Narration: "We all have them—tiny, harmless-looking bad habits. Just five more minutes of scrolling, a little delay. They look so small, we barely even notice."
+Prompt: A shocked stick figure pointing wide-eyed at a floating bold sign reading "The Tiny Habit Trap", dramatic exclamation marks above head, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 2]
+Narration: "Look away for a few weeks, and those tiny habits quietly feed on your focus. What used to feel effortless suddenly feels heavy to carry."
+Prompt: A stick figure slumped on a simple line-drawn couch staring blankly at a glowing smartphone while a pile of unfinished tasks looms behind them, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 3]
+Narration: "Until one day, that harmless pile becomes a massive boulder—leaving you trapped, overwhelmed, and wondering how it got so out of control."
+Prompt: A stick figure suddenly snapping their fingers with a giant glowing lightbulb floating above their head, eyes wide with excitement and realization, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 4]
+Narration: "You don’t fix it all overnight. You break it down—chipping away one tiny habit at a time with small, consistent daily shifts"
+Prompt: A confident stick figure pointing with a marker wand at a simple hand-drawn chalkboard showing "The Tiny Habit Trap" broken down into one tiny easy first step, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 5]
+Narration: "Small habits built the weight, and small habits will set you free. Focus on one tiny win today. Which habit are you breaking first?"
+Prompt: A stick figure holding a big round stopwatch with determined eyebrows, tapping the start button, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio

@@ -1,0 +1,49 @@
+{
+  "title": "The Reach for the Top",
+  "caption_style": {
+    "preset": "custom",
+    "fontName": "Arial Black",
+    "fontSize": 72,
+    "primaryColor": "#FFE135",
+    "secondaryColor": "#FFFFFF",
+    "outlineColor": "#000000",
+    "backColor": "#000000",
+    "outlineWidth": 7,
+    "shadowDepth": 3,
+    "boxStyle": "outline",
+    "position": "lower_mid",
+    "marginV": 540,
+    "maxWordsPerLine": 3,
+    "textTransform": "uppercase",
+    "highlightMode": "karaoke_fill",
+    "popAnimation": true
+  },
+  "full_narration": "Ever feel like you’re hustling 24/7 but getting nowhere? Pushing hard alone can leave you feeling stuck at the bottom. That’s because busywork isn't progress. When you're fighting small fires and chasing every shiny distraction, you're just burning out. Trying to rush to the top on wobbly, unsupported shortcuts only leads to one place... starting all over again. The secret to real growth? Stop relying on raw hustle. Build a system—with a solid base, the right tools, and a team to support you. Don't just chase success—build a ladder that lasts. Set up your system, reach the top, and stay there. Want to build yours? Read the caption below!",
+  "scenes": [
+    {
+      "scene_number": 1,
+      "narration_segment": "Ever feel like you’re hustling 24/7 but getting nowhere? Pushing hard alone can leave you feeling stuck at the bottom.",
+      "image_prompt": "2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 2,
+      "narration_segment": "That’s because busywork isn't progress. When you're fighting small fires and chasing every shiny distraction, you're just burning out.",
+      "image_prompt": "A stick figure tapping their forehead while a bright lightbulb and simple gear doodles pop above their head, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 3,
+      "narration_segment": "Trying to rush to the top on wobbly, unsupported shortcuts only leads to one place... starting all over again.",
+      "image_prompt": "A stick figure slumped on a simple line-drawn couch staring blankly at a glowing smartphone while a pile of unfinished tasks looms behind them, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 4,
+      "narration_segment": "The secret to real growth? Stop relying on raw hustle. Build a system—with a solid base, the right tools, and a team to support you.",
+      "image_prompt": "A stick figure happily taking one tiny confident step forward onto a single small block, leaving hesitation behind, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 5,
+      "narration_segment": "Don't just chase success—build a ladder that lasts. Set up your system, reach the top, and stay there. Want to build yours? Read the caption below!",
+      "image_prompt": "A stick figure holding a big round stopwatch with determined eyebrows, tapping the start button, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    }
+  ]
+}

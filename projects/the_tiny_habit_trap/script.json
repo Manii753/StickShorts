@@ -1,0 +1,64 @@
+{
+  "title": "The Tiny Habit Trap",
+  "transition": "white_flash",
+  "caption_style": {
+    "preset": "custom",
+    "fontName": "Arial Black",
+    "fontSize": 76,
+    "primaryColor": "#dbc239",
+    "secondaryColor": "#FFFFFF",
+    "outlineColor": "#000000",
+    "backColor": "#000000",
+    "outlineWidth": 7,
+    "shadowDepth": 3,
+    "boxStyle": "outline",
+    "position": "lower_mid",
+    "marginV": 540,
+    "maxWordsPerLine": 3,
+    "textTransform": "uppercase",
+    "highlightMode": "karaoke_fill",
+    "popAnimation": true
+  },
+  "video_settings": {
+    "resolution": "1080x1920",
+    "fps": 30,
+    "backgroundColor": "#FFFFFF",
+    "motionIntensity": 1,
+    "transitionDuration": 0.24,
+    "showProgressBar": false,
+    "progressBarColor": "#111111",
+    "vignette": false,
+    "endPadSeconds": 0.2,
+    "bgmVolume": 0.14,
+    "sfxVolume": 0.22,
+    "burnCaptions": true
+  },
+  "full_narration": "We all have them—tiny, harmless-looking bad habits. Just five more minutes of scrolling, a little delay. They look so small, we barely even notice. Look away for a few weeks, and those tiny habits quietly feed on your focus. What used to feel effortless suddenly feels heavy to carry. Until one day, that harmless pile becomes a massive boulder—leaving you trapped, overwhelmed, and wondering how it got so out of control. You don’t fix it all overnight. You break it down—chipping away one tiny habit at a time with small, consistent daily shifts Small habits built the weight, and small habits will set you free. Focus on one tiny win today. Which habit are you breaking first?",
+  "scenes": [
+    {
+      "scene_number": 1,
+      "narration_segment": "We all have them—tiny, harmless-looking bad habits. Just five more minutes of scrolling, a little delay. They look so small, we barely even notice.",
+      "image_prompt": "A shocked stick figure pointing wide-eyed at a floating bold sign reading \"The Tiny Habit Trap\", dramatic exclamation marks above head, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 2,
+      "narration_segment": "Look away for a few weeks, and those tiny habits quietly feed on your focus. What used to feel effortless suddenly feels heavy to carry.",
+      "image_prompt": "A stick figure slumped on a simple line-drawn couch staring blankly at a glowing smartphone while a pile of unfinished tasks looms behind them, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 3,
+      "narration_segment": "Until one day, that harmless pile becomes a massive boulder—leaving you trapped, overwhelmed, and wondering how it got so out of control.",
+      "image_prompt": "A stick figure suddenly snapping their fingers with a giant glowing lightbulb floating above their head, eyes wide with excitement and realization, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 4,
+      "narration_segment": "You don’t fix it all overnight. You break it down—chipping away one tiny habit at a time with small, consistent daily shifts",
+      "image_prompt": "A confident stick figure pointing with a marker wand at a simple hand-drawn chalkboard showing \"The Tiny Habit Trap\" broken down into one tiny easy first step, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    },
+    {
+      "scene_number": 5,
+      "narration_segment": "Small habits built the weight, and small habits will set you free. Focus on one tiny win today. Which habit are you breaking first?",
+      "image_prompt": "A stick figure holding a big round stopwatch with determined eyebrows, tapping the start button, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    }
+  ]
+}

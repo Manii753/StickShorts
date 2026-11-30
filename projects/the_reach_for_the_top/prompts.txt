@@ -1,0 +1,24 @@
+PROJECT: The Reach for the Top
+TOTAL SCENES: 5
+SAVE IMAGES AS: images/scene_1.png ... images/scene_5.png
+========================================================================
+
+[Scene 1]
+Narration: "Ever feel like you’re hustling 24/7 but getting nowhere? Pushing hard alone can leave you feeling stuck at the bottom."
+Prompt: 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 2]
+Narration: "That’s because busywork isn't progress. When you're fighting small fires and chasing every shiny distraction, you're just burning out."
+Prompt: A stick figure tapping their forehead while a bright lightbulb and simple gear doodles pop above their head, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 3]
+Narration: "Trying to rush to the top on wobbly, unsupported shortcuts only leads to one place... starting all over again."
+Prompt: A stick figure slumped on a simple line-drawn couch staring blankly at a glowing smartphone while a pile of unfinished tasks looms behind them, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 4]
+Narration: "The secret to real growth? Stop relying on raw hustle. Build a system—with a solid base, the right tools, and a team to support you."
+Prompt: A stick figure happily taking one tiny confident step forward onto a single small block, leaving hesitation behind, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
+
+[Scene 5]
+Narration: "Don't just chase success—build a ladder that lasts. Set up your system, reach the top, and stay there. Want to build yours? Read the caption below!"
+Prompt: A stick figure holding a big round stopwatch with determined eyebrows, tapping the start button, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio
