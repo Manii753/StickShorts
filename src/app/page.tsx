@@ -8,6 +8,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  Clapperboard,
   Copy,
   CopyPlus,
   Download,
@@ -18,11 +19,13 @@ import {
   KeyRound,
   Loader2,
   Mic,
+  Music,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Sparkles,
   Trash2,
@@ -31,6 +34,7 @@ import {
   Volume2,
   Wand2,
 } from 'lucide-react';
+import CapCutStudioTab from '@/components/CapCutStudioTab';
 import CaptionStudioTab from '@/components/CaptionStudioTab';
 import HowToGuideModal from '@/components/HowToGuideModal';
 import NewProjectModal from '@/components/NewProjectModal';
@@ -41,23 +45,33 @@ import {
   DEFAULT_CAPTION_STYLE,
   DEFAULT_VIDEO_SETTINGS,
   TRANSITION_PRESETS,
+  VIDEO_AUDIO_MODES,
   VOICE_CATALOG,
 } from '@/../lib/constants.mjs';
+import {
+  applyExpressionToSelectionOrLine,
+  EXPRESSION_TAG_BUTTONS,
+  EXPRESSIVE_DEMO_TEXT,
+  stripExpressionCues,
+} from '@/../lib/expressions.mjs';
 import type {
   AnimationPresetId,
   AudioManifest,
+  CaptionClip,
   CaptionStyleConfig,
+  CustomAudioClip,
   ProjectScript,
   ProjectSummary,
   SceneItem,
   TransitionPresetId,
+  VideoAudioMode,
   VideoSettingsConfig,
 } from '@/../lib/index';
 
 const MASTER_SUFFIX =
   ', 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio';
 
-type TabKey = 'storyboard' | 'audio' | 'captions' | 'render' | 'prompts';
+type TabKey = 'storyboard' | 'audio' | 'captions' | 'studio' | 'render' | 'prompts';
 
 interface ProjectDetailResponse {
   summary: ProjectSummary;
@@ -122,6 +136,7 @@ export default function StickShortsStudioPage() {
   const [renderingVideo, setRenderingVideo] = useState(false);
   const [generatingPlaceholders, setGeneratingPlaceholders] = useState(false);
   const [uploadingScene, setUploadingScene] = useState<number | null>(null);
+  const [uploadingAudioScene, setUploadingAudioScene] = useState<number | null>(null);
   const [uploadingBulk, setUploadingBulk] = useState(false);
   const [animatingScenePreview, setAnimatingScenePreview] = useState<number | null>(null);
 
@@ -131,6 +146,8 @@ export default function StickShortsStudioPage() {
   const [ttsPitchHz, setTtsPitchHz] = useState<number>(0);
   const [voiceCategory, setVoiceCategory] = useState<'all' | 'kids' | 'male' | 'female' | 'google'>('all');
   const [generateCaptions, setGenerateCaptions] = useState(true);
+  const [expressionTestText, setExpressionTestText] = useState(EXPRESSIVE_DEMO_TEXT);
+  const [previewingExpressive, setPreviewingExpressive] = useState(false);
 
   const [logs, setLogs] = useState<string[]>([]);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -138,6 +155,31 @@ export default function StickShortsStudioPage() {
   const [mediaBust, setMediaBust] = useState<number>(Date.now());
 
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const narrationRefs = useRef<Map<number, HTMLTextAreaElement>>(new Map());
+  const testerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const applyCueToField = (
+    el: HTMLTextAreaElement | null | undefined,
+    currentVal: string,
+    cueTag: string,
+    commit: (nextVal: string) => void
+  ) => {
+    const start = el ? el.selectionStart : currentVal.length;
+    const end = el ? el.selectionEnd : currentVal.length;
+    const { nextText, nextSelStart, nextSelEnd } = applyExpressionToSelectionOrLine(
+      currentVal,
+      start,
+      end,
+      cueTag
+    );
+    commit(nextText);
+    if (el) {
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(nextSelStart, nextSelEnd);
+      });
+    }
+  };
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
@@ -224,8 +266,14 @@ export default function StickShortsStudioPage() {
 
   const handleSceneChange = (
     idx: number,
-    field: 'narration_segment' | 'image_prompt' | 'animation' | 'transition',
-    value: string
+    field:
+      | 'narration_segment'
+      | 'image_prompt'
+      | 'animation'
+      | 'transition'
+      | 'video_audio'
+      | 'video_audio_volume',
+    value: string | number
   ) => {
     if (!editableScript) return;
     const nextScenes = editableScript.scenes.map((s, i) => {
@@ -239,9 +287,21 @@ export default function StickShortsStudioPage() {
           transition: value === 'inherit' ? undefined : (value as TransitionPresetId),
         };
       }
+      if (field === 'video_audio') {
+        const mode = value as VideoAudioMode;
+        return {
+          ...s,
+          video_audio: mode,
+          video_audio_volume:
+            mode === 'mix' ? s.video_audio_volume ?? 0.35 : mode === 'keep_video' ? 1.0 : s.video_audio_volume,
+        };
+      }
+      if (field === 'video_audio_volume') {
+        return { ...s, video_audio_volume: Number(value) };
+      }
       return {
         ...s,
-        [field]: field === 'image_prompt' ? withSuffix(value) : value,
+        [field]: field === 'image_prompt' ? withSuffix(String(value)) : String(value),
       };
     });
     setEditableScript({
@@ -400,8 +460,10 @@ export default function StickShortsStudioPage() {
     }
   };
 
-  const handlePreviewVoice = async () => {
-    setPreviewingVoice(true);
+  const handlePreviewVoice = async (customText?: string) => {
+    const isCustom = typeof customText === 'string';
+    if (isCustom) setPreviewingExpressive(true);
+    else setPreviewingVoice(true);
     try {
       const selectedVoiceMeta = VOICE_CATALOG.find((v) => v.id === ttsVoice);
       const providerForVoice = selectedVoiceMeta?.provider || 'edge';
@@ -413,6 +475,7 @@ export default function StickShortsStudioPage() {
           voice: ttsVoice,
           speed: ttsSpeed,
           pitchHz: ttsPitchHz,
+          ...(isCustom ? { text: customText } : {}),
         }),
       });
       if (!res.ok) {
@@ -429,6 +492,7 @@ export default function StickShortsStudioPage() {
       showToast('err', err instanceof Error ? err.message : 'Voice preview failed');
     } finally {
       setPreviewingVoice(false);
+      setPreviewingExpressive(false);
     }
   };
 
@@ -502,11 +566,15 @@ export default function StickShortsStudioPage() {
     }
   };
 
-  const handleRebuildCaptions = async () => {
+  const handleRebuildCaptions = async (customOpts?: {
+    captionStyle?: CaptionStyleConfig;
+    captionClips?: CaptionClip[];
+    customAudioClips?: CustomAudioClip[];
+  }) => {
     if (!selectedName || !editableScript) return;
     setRebuildingCaptions(true);
     try {
-      const style = {
+      const style = customOpts?.captionStyle || {
         ...(DEFAULT_CAPTION_STYLE as CaptionStyleConfig),
         ...(editableScript.caption_style || {}),
       };
@@ -515,26 +583,126 @@ export default function StickShortsStudioPage() {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ caption_style: style }),
+          body: JSON.stringify({
+            caption_style: style,
+            ...(customOpts?.captionClips ? { captionClips: customOpts.captionClips } : {}),
+          }),
         }
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Caption rebuild failed');
+
+      let latestManifest = data.audioManifest;
+      if (customOpts?.customAudioClips) {
+        const audioRes = await fetch(
+          `/api/projects/${encodeURIComponent(selectedName)}/custom-audio`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ custom_audio_clips: customOpts.customAudioClips }),
+          }
+        );
+        const audioData = await audioRes.json();
+        if (!audioRes.ok) throw new Error(audioData.error || 'Failed to save custom audio clips');
+        latestManifest = audioData.audioManifest || latestManifest;
+      }
+
       setDetail((prev) =>
         prev
           ? {
               ...prev,
               captionsAss: data.captionsAss,
               captionsSrt: data.captionsSrt,
+              audioManifest: latestManifest || prev.audioManifest,
             }
           : prev
       );
       setDirty(false);
-      showToast('ok', 'Rebuilt .ass & .srt captions with your custom style');
+      showToast('ok', 'Saved Studio layout, captions, audio clips, and rebuilt .ass/.srt');
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Caption rebuild failed');
     } finally {
       setRebuildingCaptions(false);
+    }
+  };
+
+  const handleUploadSceneAudio = async (sceneNumber: number, file: File) => {
+    if (!selectedName) return;
+    setUploadingAudioScene(sceneNumber);
+    try {
+      if (dirty) await persistScriptIfNeeded();
+      const fd = new FormData();
+      fd.append('scene_number', String(sceneNumber));
+      fd.append('file', file);
+      const res = await fetch(
+        `/api/projects/${encodeURIComponent(selectedName)}/scene-audio`,
+        { method: 'POST', body: fd }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Scene audio upload failed');
+      setMediaBust(Date.now());
+      await loadProjectDetail(selectedName);
+      await loadProjects(selectedName);
+      showToast(
+        'ok',
+        `Saved custom audio for Scene ${sceneNumber} (${Number(data.duration).toFixed(2)}s)`
+      );
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Scene audio upload failed');
+    } finally {
+      setUploadingAudioScene(null);
+    }
+  };
+
+  const handleClearCustomSceneAudio = async (sceneNumber: number) => {
+    if (!selectedName) return;
+    setUploadingAudioScene(sceneNumber);
+    try {
+      if (dirty) await persistScriptIfNeeded();
+      const res = await fetch(
+        `/api/projects/${encodeURIComponent(selectedName)}/scene-audio?scene_number=${sceneNumber}`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to revert scene audio');
+      await loadProjectDetail(selectedName);
+      showToast('ok', `Scene ${sceneNumber} reverted to AI narrator (regenerate voiceover to update MP3)`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Revert failed');
+    } finally {
+      setUploadingAudioScene(null);
+    }
+  };
+
+  const handleUploadCustomTrackAudio = async (
+    file: File,
+    startSec = 0
+  ): Promise<CustomAudioClip | null> => {
+    if (!selectedName) return null;
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('start', String(startSec));
+      const res = await fetch(
+        `/api/projects/${encodeURIComponent(selectedName)}/custom-audio`,
+        { method: 'POST', body: fd }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Custom audio upload failed');
+      setMediaBust(Date.now());
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              audioManifest: data.audioManifest || prev.audioManifest,
+            }
+          : prev
+      );
+      showToast('ok', `Added "${data.clip.label}" to My Audio (A2) track`);
+      return data.clip as CustomAudioClip;
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Custom audio upload failed');
+      return null;
     }
   };
 
@@ -950,8 +1118,8 @@ export default function StickShortsStudioPage() {
                 </div>
               </div>
 
-              {/* Guided 5-Step Stepper */}
-              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-slate-100 pt-4">
+              {/* Guided Stepper */}
+              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-slate-100 pt-4">
                 {[
                   {
                     key: 'storyboard' as TabKey,
@@ -973,6 +1141,13 @@ export default function StickShortsStudioPage() {
                     label: 'Caption Studio',
                     done: summary.hasCaptions,
                     icon: Type,
+                  },
+                  {
+                    key: 'studio' as TabKey,
+                    step: 'Editor',
+                    label: 'Studio Mode',
+                    done: summary.hasAudio && imagesReady,
+                    icon: Clapperboard,
                   },
                   {
                     key: 'render' as TabKey,
@@ -1081,11 +1256,11 @@ export default function StickShortsStudioPage() {
                         ) : (
                           <Upload className="h-3.5 w-3.5 text-slate-600" />
                         )}
-                        Bulk Upload PNGs
+                        Bulk Upload Media
                         <input
                           type="file"
                           multiple
-                          accept="image/png,image/jpeg,image/webp"
+                          accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska"
                           className="hidden"
                           onChange={(e) => {
                             if (e.target.files) handleBulkImageUpload(e.target.files);
@@ -1146,98 +1321,142 @@ export default function StickShortsStudioPage() {
                         ? resolvePreviewAnimClass(scene.animation, defaultAnim, idx)
                         : '';
 
+                      const isVideoMedia = imgInfo?.mediaType === 'video';
+                      const videoAudioMode: VideoAudioMode = scene.video_audio || 'narrator';
+                      const isKeepVideoAudio = isVideoMedia && videoAudioMode === 'keep_video';
+
                       return (
                         <motion.div
                           layout
                           key={scene.scene_number}
                           className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm grid grid-cols-1 md:grid-cols-[195px_1fr] gap-5"
                         >
-                          {/* 9:16 Visual Card */}
+                          {/* 9:16 Visual / Video Card */}
                           <div className="flex flex-col items-center gap-2">
-                            <label
-                              onDragOver={(e) => e.preventDefault()}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                const file = e.dataTransfer.files?.[0];
-                                if (file) handleImageUpload(scene.scene_number, file);
-                              }}
-                              className="group relative flex aspect-[9/16] w-full max-w-[195px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 transition hover:border-slate-500 hover:bg-amber-50/40"
-                            >
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
+                            {isVideoMedia && imgInfo?.filename ? (
+                              <div
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  const file = e.dataTransfer.files?.[0];
                                   if (file) handleImageUpload(scene.scene_number, file);
                                 }}
-                              />
-                              {uploadingScene === scene.scene_number ? (
-                                <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
-                              ) : imgInfo?.exists && imgInfo.filename ? (
-                                <>
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={`/api/projects/${encodeURIComponent(
-                                      summary.name
-                                    )}/files/images/${imgInfo.filename}?t=${mediaBust}`}
-                                    alt={`Scene ${scene.scene_number}`}
-                                    className={`h-full w-full object-contain bg-white transition-transform ${previewClass}`}
-                                  />
-                                  <div className="absolute inset-0 flex items-center justify-center bg-slate-900/45 opacity-0 transition group-hover:opacity-100">
-                                    <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 shadow">
-                                      Replace PNG
-                                    </span>
-                                  </div>
-                                </>
-                              ) : (
-                                <div className="p-4 text-center">
-                                  <Upload className="mx-auto mb-1.5 h-6 w-6 text-slate-400" />
-                                  <p className="text-xs font-semibold text-slate-700">
-                                    scene_{scene.scene_number}.png
-                                  </p>
-                                  <p className="mt-0.5 text-[11px] text-slate-400">
-                                    Drop image or click
-                                  </p>
-                                </div>
-                              )}
-                            </label>
-
-                            <div className="flex w-full max-w-[195px] items-center gap-1.5">
-                              <select
-                                value={scene.animation || 'auto'}
-                                onChange={(e) =>
-                                  handleSceneChange(idx, 'animation', e.target.value)
-                                }
-                                title="Camera motion for this scene"
-                                className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none"
+                                className="relative flex aspect-[9/16] w-full max-w-[195px] items-center justify-center overflow-hidden rounded-xl border-2 border-slate-800 bg-black"
                               >
-                                <option value="auto">Inherit Motion</option>
-                                {ANIMATION_PRESETS.filter((p) => p.id !== 'auto').map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.shortLabel}
-                                  </option>
-                                ))}
-                              </select>
-                              {imgInfo?.exists && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setAnimatingScenePreview(
-                                      isPreviewing ? null : scene.scene_number
-                                    )
+                                <video
+                                  key={`${imgInfo.filename}_${mediaBust}`}
+                                  src={`/api/projects/${encodeURIComponent(
+                                    summary.name
+                                  )}/files/images/${imgInfo.filename}?t=${mediaBust}`}
+                                  controls
+                                  muted={videoAudioMode === 'narrator'}
+                                  playsInline
+                                  className="h-full w-full object-contain"
+                                />
+                                <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-950 shadow">
+                                  VIDEO
+                                </span>
+                                <label className="absolute top-2 right-2 cursor-pointer rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-slate-900 shadow hover:bg-white">
+                                  Replace
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) handleImageUpload(scene.scene_number, file);
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            ) : (
+                              <label
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  const file = e.dataTransfer.files?.[0];
+                                  if (file) handleImageUpload(scene.scene_number, file);
+                                }}
+                                className="group relative flex aspect-[9/16] w-full max-w-[195px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 transition hover:border-slate-500 hover:bg-amber-50/40"
+                              >
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleImageUpload(scene.scene_number, file);
+                                  }}
+                                />
+                                {uploadingScene === scene.scene_number ? (
+                                  <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                                ) : imgInfo?.exists && imgInfo.filename ? (
+                                  <>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={`/api/projects/${encodeURIComponent(
+                                        summary.name
+                                      )}/files/images/${imgInfo.filename}?t=${mediaBust}`}
+                                      alt={`Scene ${scene.scene_number}`}
+                                      className={`h-full w-full object-contain bg-white transition-transform ${previewClass}`}
+                                    />
+                                    <div className="absolute inset-0 flex items-center justify-center bg-slate-900/45 opacity-0 transition group-hover:opacity-100">
+                                      <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 shadow">
+                                        Replace Media
+                                      </span>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="p-4 text-center">
+                                    <Upload className="mx-auto mb-1.5 h-6 w-6 text-slate-400" />
+                                    <p className="text-xs font-semibold text-slate-700">
+                                      scene_{scene.scene_number}.png / .mp4
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-slate-400">
+                                      Drop image or video
+                                    </p>
+                                  </div>
+                                )}
+                              </label>
+                            )}
+
+                            {!isVideoMedia && (
+                              <div className="flex w-full max-w-[195px] items-center gap-1.5">
+                                <select
+                                  value={scene.animation || 'auto'}
+                                  onChange={(e) =>
+                                    handleSceneChange(idx, 'animation', e.target.value)
                                   }
-                                  title="Preview Motion"
-                                  className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                                    isPreviewing
-                                      ? 'border-amber-500 bg-amber-100 text-amber-900'
-                                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                                  }`}
+                                  title="Camera motion for this scene"
+                                  className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none"
                                 >
-                                  <Play className="h-3 w-3" />
-                                </button>
-                              )}
-                            </div>
+                                  <option value="auto">Inherit Motion</option>
+                                  {ANIMATION_PRESETS.filter((p) => p.id !== 'auto').map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.shortLabel}
+                                    </option>
+                                  ))}
+                                </select>
+                                {imgInfo?.exists && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setAnimatingScenePreview(
+                                        isPreviewing ? null : scene.scene_number
+                                      )
+                                    }
+                                    title="Preview Motion"
+                                    className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                                      isPreviewing
+                                        ? 'border-amber-500 bg-amber-100 text-amber-900'
+                                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    <Play className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            )}
 
                             {idx > 0 && (
                               <select
@@ -1265,22 +1484,75 @@ export default function StickShortsStudioPage() {
                                 <span className="inline-flex h-6 items-center rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white">
                                   Scene {scene.scene_number}
                                 </span>
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                                  {scene.narration_segment.trim()
-                                    ? `${scene.narration_segment.trim().split(/\s+/).length} words • ~${(
-                                        scene.narration_segment.trim().split(/\s+/).length /
-                                        (2.5 * ttsSpeed)
-                                      ).toFixed(1)}s`
-                                    : '0 words'}
-                                </span>
+                                {isKeepVideoAudio ? (
+                                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                    Using Video Audio
+                                  </span>
+                                ) : (
+                                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                    {(() => {
+                                      const spoken = stripExpressionCues(scene.narration_segment);
+                                      const words = spoken ? spoken.split(/\s+/).length : 0;
+                                      return words
+                                        ? `${words} words • ~${(words / (2.5 * ttsSpeed)).toFixed(1)}s`
+                                        : '0 words';
+                                    })()}
+                                  </span>
+                                )}
                                 {audioScene && (
+                                  audioScene.audioFile ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => playSceneAudio(scene.scene_number)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer"
+                                    >
+                                      <Volume2 className="h-3.5 w-3.5" />
+                                      {audioScene.duration.toFixed(2)}s
+                                    </button>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                                      <Volume2 className="h-3.5 w-3.5" />
+                                      {audioScene.duration.toFixed(2)}s (Clip)
+                                    </span>
+                                  )
+                                )}
+                                {scene.custom_audio && (
+                                  <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                                    <Music className="h-3 w-3" />
+                                    Custom Audio
+                                  </span>
+                                )}
+                                <label
+                                  title="Upload your own voiceover or audio file for this scene"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                >
+                                  {uploadingAudioScene === scene.scene_number ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Upload className="h-3 w-3" />
+                                  )}
+                                  {scene.custom_audio ? 'Replace Audio' : 'My Audio'}
+                                  <input
+                                    type="file"
+                                    accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) handleUploadSceneAudio(scene.scene_number, f);
+                                      e.currentTarget.value = '';
+                                    }}
+                                  />
+                                </label>
+                                {scene.custom_audio && (
                                   <button
                                     type="button"
-                                    onClick={() => playSceneAudio(scene.scene_number)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer"
+                                    onClick={() => handleClearCustomSceneAudio(scene.scene_number)}
+                                    disabled={uploadingAudioScene === scene.scene_number}
+                                    title="Revert back to AI narrator TTS on next audio build"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
                                   >
-                                    <Volume2 className="h-3.5 w-3.5" />
-                                    {audioScene.duration.toFixed(2)}s
+                                    <RotateCcw className="h-3 w-3" />
+                                    Revert TTS
                                   </button>
                                 )}
                               </div>
@@ -1344,18 +1616,112 @@ export default function StickShortsStudioPage() {
                               </div>
                             </div>
 
+                            {isVideoMedia && (
+                              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                                    Video Clip Audio Source
+                                  </span>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {VIDEO_AUDIO_MODES.map((mode) => (
+                                      <button
+                                        key={mode.id}
+                                        type="button"
+                                        onClick={() =>
+                                          handleSceneChange(idx, 'video_audio', mode.id)
+                                        }
+                                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                                          videoAudioMode === mode.id
+                                            ? 'border-slate-900 bg-slate-900 text-white'
+                                            : 'border-amber-200 bg-white text-slate-700 hover:bg-amber-100/60'
+                                        }`}
+                                      >
+                                        {mode.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                {(videoAudioMode === 'keep_video' || videoAudioMode === 'mix') && (
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-[11px] font-semibold text-slate-600 shrink-0">
+                                      Clip Volume: {Math.round((scene.video_audio_volume ?? (videoAudioMode === 'mix' ? 0.35 : 1.0)) * 100)}%
+                                    </span>
+                                    <input
+                                      type="range"
+                                      min={0}
+                                      max={1}
+                                      step={0.05}
+                                      value={scene.video_audio_volume ?? (videoAudioMode === 'mix' ? 0.35 : 1.0)}
+                                      onChange={(e) =>
+                                        handleSceneChange(
+                                          idx,
+                                          'video_audio_volume',
+                                          Number(e.target.value)
+                                        )
+                                      }
+                                      className="w-full accent-slate-900"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
                             <div>
-                              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                Spoken Narration
-                              </label>
+                              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                  Spoken Narration{' '}
+                                  {isKeepVideoAudio
+                                    ? '(Skipped — using video clip audio)'
+                                    : '(Select any line or text, then click a cue — stays active for the whole line)'}
+                                </label>
+                              </div>
                               <textarea
-                                rows={2}
+                                rows={3}
+                                ref={(el) => {
+                                  if (el) narrationRefs.current.set(scene.scene_number, el);
+                                  else narrationRefs.current.delete(scene.scene_number);
+                                }}
                                 value={scene.narration_segment}
+                                disabled={isKeepVideoAudio}
                                 onChange={(e) =>
                                   handleSceneChange(idx, 'narration_segment', e.target.value)
                                 }
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none"
+                                className={`w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-slate-400 focus:outline-none ${
+                                  isKeepVideoAudio
+                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'bg-slate-50 text-slate-900 focus:bg-white'
+                                }`}
                               />
+                              {!isKeepVideoAudio && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                  <span className="text-[10px] font-semibold text-slate-400 mr-1">
+                                    Apply to Line / Selection:
+                                  </span>
+                                  {EXPRESSION_TAG_BUTTONS.map((btn) => (
+                                    <button
+                                      key={btn.tag}
+                                      type="button"
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() =>
+                                        applyCueToField(
+                                          narrationRefs.current.get(scene.scene_number),
+                                          scene.narration_segment,
+                                          btn.tag,
+                                          (nextVal) =>
+                                            handleSceneChange(idx, 'narration_segment', nextVal)
+                                        )
+                                      }
+                                      className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                                        btn.tag === '(Normal)'
+                                          ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900'
+                                      }`}
+                                    >
+                                      {btn.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                             </div>
 
                             <div>
@@ -1423,7 +1789,7 @@ export default function StickShortsStudioPage() {
                         </label>
                         <button
                           type="button"
-                          onClick={handlePreviewVoice}
+                          onClick={() => handlePreviewVoice()}
                           disabled={previewingVoice}
                           className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-200 cursor-pointer"
                         >
@@ -1574,33 +1940,148 @@ export default function StickShortsStudioPage() {
                           Synced Scene Durations ({detail.audioManifest.totalDuration.toFixed(2)}s total)
                         </p>
                         <div className="space-y-1.5">
-                          {detail.audioManifest.scenes.map((s) => (
-                            <div
-                              key={s.scene_number}
-                              className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                            >
-                              <span className="font-semibold text-slate-800">
-                                Scene {s.scene_number}
-                              </span>
-                              <span className="font-mono text-slate-500">
-                                {s.startTime.toFixed(2)}s → {s.endTime.toFixed(2)}s ({s.duration.toFixed(2)}s)
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => playSceneAudio(s.scene_number)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          {detail.audioManifest.scenes.map((s) => {
+                            const isCustom =
+                              s.source === 'custom' ||
+                              Boolean(
+                                editableScript?.scenes.find(
+                                  (sc) => sc.scene_number === s.scene_number
+                                )?.custom_audio
+                              );
+                            return (
+                              <div
+                                key={s.scene_number}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
                               >
-                                <Volume2 className="h-3 w-3" />
-                                Play
-                              </button>
-                            </div>
-                          ))}
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-slate-800">
+                                    Scene {s.scene_number}
+                                  </span>
+                                  {isCustom && (
+                                    <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                                      Custom
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="font-mono text-slate-500">
+                                  {s.startTime.toFixed(2)}s → {s.endTime.toFixed(2)}s ({s.duration.toFixed(2)}s)
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                    {uploadingAudioScene === s.scene_number ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Upload className="h-3 w-3" />
+                                    )}
+                                    Upload
+                                    <input
+                                      type="file"
+                                      accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) handleUploadSceneAudio(s.scene_number, f);
+                                        e.currentTarget.value = '';
+                                      }}
+                                    />
+                                  </label>
+                                  {isCustom && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleClearCustomSceneAudio(s.scene_number)}
+                                      disabled={uploadingAudioScene === s.scene_number}
+                                      title="Revert to AI narrator TTS"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                    >
+                                      <RotateCcw className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                  {s.audioFile ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => playSceneAudio(s.scene_number)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <Volume2 className="h-3 w-3" />
+                                      Play
+                                    </button>
+                                  ) : (
+                                    <span className="rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                                      Video Audio
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                  <div className="space-y-5">
+                    {/* Expressive Voice Acting Tester */}
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-base font-bold text-slate-900">
+                            Expressive Acting Tester
+                          </h2>
+                          <p className="text-xs text-slate-600">
+                            Inline stage directions like <code className="font-mono font-semibold">(Confident, fast)</code>,{' '}
+                            <code className="font-mono font-semibold">(Excited)</code>, and{' '}
+                            <code className="font-mono font-semibold">(Sudden pause, high-pitched squeak)</code> change speed, pitch, volume, and pauses mid-sentence—and are stripped from captions automatically.
+                          </p>
+                        </div>
+                      </div>
+
+                      <textarea
+                        rows={4}
+                        ref={testerTextareaRef}
+                        value={expressionTestText}
+                        onChange={(e) => setExpressionTestText(e.target.value)}
+                        className="w-full rounded-xl border border-amber-200 bg-white p-3 text-xs leading-relaxed text-slate-800 focus:border-amber-400 focus:outline-none"
+                      />
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1">
+                          {EXPRESSION_TAG_BUTTONS.map((btn) => (
+                            <button
+                              key={btn.tag}
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() =>
+                                applyCueToField(
+                                  testerTextareaRef.current,
+                                  expressionTestText,
+                                  btn.tag,
+                                  setExpressionTestText
+                                )
+                              }
+                              className="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                            >
+                              {btn.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePreviewVoice(expressionTestText)}
+                          disabled={previewingExpressive || !expressionTestText.trim()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        >
+                          {previewingExpressive ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                          )}
+                          Audition Expressive Line
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
                         <h2 className="text-lg font-bold text-slate-900">Subtitles (.srt / .ass)</h2>
@@ -1639,6 +2120,7 @@ export default function StickShortsStudioPage() {
                       </pre>
                     </div>
                   </div>
+                  </div>
                 </motion.div>
               )}
 
@@ -1668,10 +2150,34 @@ export default function StickShortsStudioPage() {
                           )}/files/images/${summary.images[0].filename}?t=${mediaBust}`
                         : null
                     }
-                    onRebuildCaptions={handleRebuildCaptions}
+                    onRebuildCaptions={() => handleRebuildCaptions()}
                     rebuilding={rebuildingCaptions}
                   />
                 </motion.div>
+              )}
+
+              {/* CAPCUT-STYLE FULL-SCREEN STUDIO MODE */}
+              {activeTab === 'studio' && (
+                <CapCutStudioTab
+                  summary={summary}
+                  script={editableScript}
+                  audioManifest={detail?.audioManifest || null}
+                  captionStyle={captionStyle}
+                  videoSettings={videoSettings}
+                  mediaBust={mediaBust}
+                  onExitStudio={() => setActiveTab('storyboard')}
+                  onChangeCaptionStyle={(next) => {
+                    setEditableScript({ ...editableScript, caption_style: next });
+                    setDirty(true);
+                  }}
+                  onSaveStudio={({ captionStyle: st, captionClips, customAudioClips }) =>
+                    handleRebuildCaptions({ captionStyle: st, captionClips, customAudioClips })
+                  }
+                  onUploadCustomAudio={handleUploadCustomTrackAudio}
+                  onRenderVideo={handleRenderVideo}
+                  saving={rebuildingCaptions}
+                  rendering={renderingVideo}
+                />
               )}
 
               {/* STEP 5: RENDER & PREVIEW */}

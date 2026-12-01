@@ -218,6 +218,8 @@ export default function CaptionStudioTab({
                     preset: 'custom',
                     position: posId,
                     marginV: posMeta?.defaultMarginV ?? captionStyle.marginV,
+                    customX: null,
+                    customY: null,
                   });
                 }}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"

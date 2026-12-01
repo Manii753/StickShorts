@@ -1,0 +1,45 @@
+{
+  "title": "Mischevious Magician",
+  "caption_style": {
+    "preset": "custom",
+    "fontName": "Arial Black",
+    "fontSize": 74,
+    "primaryColor": "#22FF88",
+    "secondaryColor": "#FFFFFF",
+    "outlineColor": "#000000",
+    "backColor": "#000000",
+    "outlineWidth": 8,
+    "shadowDepth": 3,
+    "boxStyle": "outline",
+    "position": "lower_mid",
+    "marginV": 540,
+    "customX": null,
+    "customY": null,
+    "maxWordsPerLine": 3,
+    "textTransform": "uppercase",
+    "highlightMode": "karaoke_fill",
+    "popAnimation": true
+  },
+  "video_settings": {
+    "resolution": "1080x1920",
+    "fps": 30,
+    "backgroundColor": "#FFFFFF",
+    "motionIntensity": 1.2,
+    "transitionDuration": 0.24,
+    "showProgressBar": false,
+    "progressBarColor": "#111111",
+    "vignette": false,
+    "endPadSeconds": 0.2,
+    "bgmVolume": 0.14,
+    "sfxVolume": 0.22,
+    "burnCaptions": true
+  },
+  "full_narration": "(Confident, fast) \"Okay, watch this! One tiny flick of the wand to shrink a scary fire-breathing dragon...(Excited) \"...Ta-daaa! (Sudden pause, high-pitched squeak) \"...Uh-oh. That’s a marshmallow.",
+  "scenes": [
+    {
+      "scene_number": 1,
+      "narration_segment": "(Confident, fast) \"Okay, watch this! One tiny flick of the wand to shrink a scary fire-breathing dragon...(Excited) \"...Ta-daaa! (Sudden pause, high-pitched squeak) \"...Uh-oh. That’s a marshmallow.",
+      "image_prompt": "A shocked stick figure pointing wide-eyed at a floating bold sign reading \"Mischevious Magician\", dramatic exclamation marks above head, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio"
+    }
+  ]
+}

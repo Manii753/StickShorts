@@ -1,0 +1,8 @@
+PROJECT: Mischevious Magician
+TOTAL SCENES: 1
+SAVE IMAGES AS: images/scene_1.png ... images/scene_1.png
+========================================================================
+
+[Scene 1]
+Narration: "(Confident, fast) "Okay, watch this! One tiny flick of the wand to shrink a scary fire-breathing dragon...(Excited) "...Ta-daaa! (Sudden pause, high-pitched squeak) "...Uh-oh. That’s a marshmallow."
+Prompt: A shocked stick figure pointing wide-eyed at a floating bold sign reading "Mischevious Magician", dramatic exclamation marks above head, 2D minimalist hand-drawn thick black marker stick figure illustration on a pure clean white background, high contrast, crisp lines, simple expressive facial expressions, flat vector doodle style, no shading, 9:16 vertical aspect ratio

@@ -20,11 +20,16 @@ export async function POST(
       });
     }
 
-    const result = await rebuildProjectCaptions(name, body.caption_style);
+    const result = await rebuildProjectCaptions(name, body.caption_style, {
+      captionClips: body.captionClips,
+      updatedWords: body.updatedWords,
+      captionOffsetSec: body.captionOffsetSec,
+    });
     return NextResponse.json({
       captionsAss: result.ass,
       captionsSrt: result.srt,
       style: result.style,
+      audioManifest: result.manifest,
     });
   } catch (err) {
     return NextResponse.json(

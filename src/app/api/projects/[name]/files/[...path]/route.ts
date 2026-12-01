@@ -13,11 +13,17 @@ const MIME_MAP: Record<string, string> = {
   '.webp': 'image/webp',
   '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
   '.txt': 'text/plain; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.ass': 'text/plain; charset=utf-8',
   '.srt': 'text/plain; charset=utf-8',
 };
+
+const STREAMABLE_EXTS = new Set(['.mp4', '.m4v', '.mov', '.webm', '.mkv', '.mp3']);
 
 export async function GET(
   req: Request,
@@ -53,7 +59,7 @@ export async function GET(
     const fileSize = stat.size;
     const rangeHeader = req.headers.get('range');
 
-    if (rangeHeader && (ext === '.mp4' || ext === '.mp3')) {
+    if (rangeHeader && STREAMABLE_EXTS.has(ext)) {
       const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
       if (match) {
         const start = Number(match[1]);

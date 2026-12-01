@@ -41,6 +41,8 @@ export interface CaptionStyleConfig {
   boxStyle: 'outline' | 'boxed';
   position: 'bottom' | 'lower_mid' | 'center' | 'top';
   marginV: number;
+  customX?: number | null;
+  customY?: number | null;
   maxWordsPerLine: number;
   textTransform: 'uppercase' | 'original' | 'lowercase';
   highlightMode: 'karaoke_fill' | 'word_pop' | 'plain';
@@ -62,12 +64,17 @@ export interface VideoSettingsConfig {
   burnCaptions: boolean;
 }
 
+export type VideoAudioMode = 'narrator' | 'keep_video' | 'mix';
+
 export interface SceneItem {
   scene_number: number;
   narration_segment: string;
   image_prompt: string;
   animation?: AnimationPresetId;
   transition?: TransitionPresetId;
+  video_audio?: VideoAudioMode;
+  video_audio_volume?: number;
+  custom_audio?: boolean;
 }
 
 export interface ProjectScript {
@@ -86,9 +93,31 @@ export interface WordTiming {
   end: number;
 }
 
+export interface CaptionClip {
+  id: string;
+  track: 0 | 1;
+  text: string;
+  start: number;
+  end: number;
+  customX?: number | null;
+  customY?: number | null;
+  words?: WordTiming[];
+}
+
+export interface CustomAudioClip {
+  id: string;
+  filename: string;
+  label: string;
+  start: number;
+  end: number;
+  duration: number;
+  volume: number;
+}
+
 export interface AudioSceneManifest {
   scene_number: number;
-  audioFile: string;
+  source?: 'tts' | 'video' | 'mix' | 'custom';
+  audioFile: string | null;
   duration: number;
   startTime: number;
   endTime: number;
@@ -102,12 +131,15 @@ export interface AudioManifest {
   totalDuration: number;
   generatedAt: string;
   scenes: AudioSceneManifest[];
+  caption_clips?: CaptionClip[];
+  custom_audio_clips?: CustomAudioClip[];
 }
 
 export interface SceneImageStatus {
   scene_number: number;
   exists: boolean;
   filename: string | null;
+  mediaType: 'image' | 'video' | null;
 }
 
 export interface ProjectSummary {

@@ -1,15 +1,23 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
+import {
+  VALID_IMAGE_EXTENSIONS,
+  VALID_VIDEO_EXTENSIONS,
+} from '@/../lib/constants.mjs';
 import { ensureProjectDirs, getProjectSummary } from '@/../lib/projects.mjs';
 
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
+const ALLOWED_EXTS = [...VALID_IMAGE_EXTENSIONS, ...VALID_VIDEO_EXTENSIONS];
 
-async function saveSceneImage(imagesDir: string, sceneNumber: number, file: File) {
+async function saveSceneMedia(imagesDir: string, sceneNumber: number, file: File) {
   const origExt = path.extname(file.name).toLowerCase();
-  const ext = ALLOWED_EXTS.includes(origExt) ? origExt : '.png';
+  const ext = ALLOWED_EXTS.includes(origExt)
+    ? origExt
+    : file.type.startsWith('video/')
+    ? '.mp4'
+    : '.png';
 
   for (const oldExt of ALLOWED_EXTS) {
     const oldPath = path.join(imagesDir, `scene_${sceneNumber}${oldExt}`);
@@ -39,7 +47,7 @@ export async function POST(
         const match = /(\d+)/.exec(file.name);
         const sceneNum = match ? Number(match[1]) : idx + 1;
         if (sceneNum >= 1) {
-          uploaded.push(await saveSceneImage(paths.imagesDir, sceneNum, file));
+          uploaded.push(await saveSceneMedia(paths.imagesDir, sceneNum, file));
         }
       }
       const summary = await getProjectSummary(name);
@@ -53,10 +61,10 @@ export async function POST(
       return NextResponse.json({ error: 'Valid scene_number is required' }, { status: 400 });
     }
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'Image file is required' }, { status: 400 });
+      return NextResponse.json({ error: 'Image or video file is required' }, { status: 400 });
     }
 
-    const filename = await saveSceneImage(paths.imagesDir, sceneNumber, file);
+    const filename = await saveSceneMedia(paths.imagesDir, sceneNumber, file);
     const summary = await getProjectSummary(name);
     return NextResponse.json({
       ok: true,
@@ -65,7 +73,7 @@ export async function POST(
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to upload image' },
+      { error: err instanceof Error ? err.message : 'Failed to upload scene media' },
       { status: 500 }
     );
   }

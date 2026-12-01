@@ -36,9 +36,9 @@ const STEPS = [
     icon: ImageIcon,
     color: 'bg-indigo-100 text-indigo-800',
     points: [
-      'Click "Copy Full Prompt" (or use Prompts .txt) to generate art, then drag & drop or Bulk Upload PNGs into scenes 1..N.',
-      'Or click "Fill Missing Stick-Figures" for instant clean sketches (zero captions baked into images).',
-      'Pick from 12 camera animations and per-scene incoming shift transitions, and reorder/duplicate scenes anytime.',
+      'Click "Copy Full Prompt" (or use Prompts .txt) to generate art, then drag & drop or Bulk Upload PNGs or MP4/MOV video clips into scenes 1..N.',
+      'For video clips, choose whether to Keep Video Audio, turn off video audio and use App Narrator instead, or Mix Both.',
+      'Or click "Fill Missing Stick-Figures" for instant clean sketches (zero captions baked into images), and pick from 12 camera animations.',
     ],
   },
   {
