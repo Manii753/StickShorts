@@ -10,7 +10,88 @@ export type AnimationPresetId =
   | 'ken_burns_down'
   | 'pulse_beat'
   | 'micro_shake'
+  | 'punch_in'
+  | 'push_in'
+  | 'zoom_in_fast'
+  | 'zoom_out_fast'
+  | 'step_zoom'
+  | 'heartbeat'
+  | 'camera_shake'
+  | 'swing'
+  | 'spin_in'
+  | 'drift_up'
+  | 'custom'
   | 'static';
+
+export type MotionEasingId = 'linear' | 'ease_in' | 'ease_out' | 'ease_in_out';
+export type FitModeId = 'fit' | 'fill' | 'blur';
+export type FilterPresetId =
+  | 'none'
+  | 'vivid'
+  | 'pop'
+  | 'golden'
+  | 'arctic'
+  | 'cinematic'
+  | 'matte'
+  | 'dreamy'
+  | 'vintage'
+  | 'sepia'
+  | 'bw'
+  | 'noir';
+
+export interface MotionKeyframe {
+  /** zoom factor 1..4 */
+  zoom: number;
+  /** horizontal pan fraction 0 (left) .. 1 (right) */
+  x: number;
+  /** vertical pan fraction 0 (top) .. 1 (bottom) */
+  y: number;
+}
+
+export interface SceneEditConfig {
+  fit?: FitModeId;
+  scale?: number;
+  offset_x?: number;
+  offset_y?: number;
+  flip_h?: boolean;
+  flip_v?: boolean;
+  rotate?: 0 | 90 | 180 | 270;
+  filter?: FilterPresetId;
+  filter_intensity?: number;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  warmth?: number;
+  speed?: number;
+  trim_start?: number;
+  trim_end?: number | null;
+  reverse?: boolean;
+  motion_easing?: MotionEasingId | null;
+  motion_intensity?: number | null;
+  motion_custom?: { from: MotionKeyframe; to: MotionKeyframe } | null;
+}
+
+export type CaptionAnimationId =
+  | 'inherit'
+  | 'none'
+  | 'pop'
+  | 'bounce'
+  | 'fade'
+  | 'slide_up'
+  | 'zoom'
+  | 'reveal';
+
+export interface CaptionClipStyle {
+  /** spoken / primary fill color */
+  highlight?: string;
+  /** unspoken / base color */
+  color?: string;
+  /** font size multiplier */
+  scale?: number;
+  animation?: CaptionAnimationId;
+  box?: boolean;
+  boxColor?: string;
+}
 
 export type TransitionPresetId =
   | 'cut'
@@ -62,6 +143,7 @@ export interface VideoSettingsConfig {
   bgmVolume: number;
   sfxVolume: number;
   burnCaptions: boolean;
+  bgmDucking?: boolean;
 }
 
 export type VideoAudioMode = 'narrator' | 'keep_video' | 'mix';
@@ -75,6 +157,7 @@ export interface SceneItem {
   video_audio?: VideoAudioMode;
   video_audio_volume?: number;
   custom_audio?: boolean;
+  edit?: SceneEditConfig;
 }
 
 export interface ProjectScript {
@@ -102,6 +185,7 @@ export interface CaptionClip {
   customX?: number | null;
   customY?: number | null;
   words?: WordTiming[];
+  style?: CaptionClipStyle;
 }
 
 export interface CustomAudioClip {
@@ -112,6 +196,10 @@ export interface CustomAudioClip {
   end: number;
   duration: number;
   volume: number;
+  fadeIn?: number;
+  fadeOut?: number;
+  /** seconds into the source file where this clip starts (after a left trim / split) */
+  offset?: number;
 }
 
 export interface AudioSceneManifest {

@@ -13,58 +13,6 @@ body {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* CapCut-style dark theme overrides for @xzdarcy/react-timeline-editor */
-.capcut-timeline .timeline-editor {
-  width: 100% !important;
-  height: 100% !important;
-  background-color: #111319 !important;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
-}
-
-.capcut-timeline .timeline-editor-time-area {
-  height: 28px !important;
-  background-color: #151821;
-  border-bottom: 1px solid #262b38;
-}
-
-.capcut-timeline .timeline-editor-time-unit {
-  border-right-color: rgba(148, 163, 184, 0.2) !important;
-}
-
-.capcut-timeline .timeline-editor-time-unit-scale {
-  color: #94a3b8 !important;
-  font-size: 10px !important;
-  font-family: ui-monospace, SFMono-Regular, monospace !important;
-}
-
-.capcut-timeline .timeline-editor-edit-area {
-  margin-top: 4px !important;
-}
-
-.capcut-timeline .timeline-editor-edit-row {
-  background-image: linear-gradient(#161922, #161922), linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 0) !important;
-  border-bottom: 1px solid #1e2330;
-}
-
-.capcut-timeline .timeline-editor-action {
-  background-color: transparent !important;
-  border-radius: 6px !important;
-  top: 3px !important;
-  height: calc(100% - 6px) !important;
-}
-
-.capcut-timeline .timeline-editor-cursor {
-  top: 28px !important;
-  height: calc(100% - 28px) !important;
-  border-left-color: #fbbf24 !important;
-  border-right-color: #fbbf24 !important;
-  z-index: 30;
-}
-
-.capcut-timeline .timeline-editor-drag-line {
-  border-left-color: #38bdf8 !important;
-}
-
 /* Smooth live animation previews for 9:16 storyboard cards */
 @keyframes kb-zoom-in {
   0% { transform: scale(1); }
@@ -121,3 +69,184 @@ body {
 .anim-preview-pulse_beat { animation: kb-pulse-beat 1.4s ease-in-out infinite; }
 .anim-preview-micro_shake { animation: kb-micro-shake 0.45s linear infinite; }
 .anim-preview-static { transform: none; }
+.anim-preview-custom { animation: kb-zoom-in 2.6s ease-in-out infinite alternate; }
+
+/* New CapCut-style motion previews (storyboard cards) */
+@keyframes kb-punch { 0% { transform: scale(1); } 12% { transform: scale(1.16); } 100% { transform: scale(1.2); } }
+@keyframes kb-push { 0% { transform: scale(1); } 100% { transform: scale(1.22); } }
+@keyframes kb-zoom-fast { 0% { transform: scale(1); } 100% { transform: scale(1.35); } }
+@keyframes kb-zoom-out-fast { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes kb-step { 0%, 32% { transform: scale(1); } 33%, 65% { transform: scale(1.12); } 66%, 100% { transform: scale(1.24); } }
+@keyframes kb-heartbeat { 0%, 100% { transform: scale(1.04); } 14% { transform: scale(1.14); } 28% { transform: scale(1.05); } 42% { transform: scale(1.12); } 70% { transform: scale(1.04); } }
+@keyframes kb-camshake { 0% { transform: scale(1.1) translate(0, 0) rotate(0); } 20% { transform: scale(1.1) translate(-2.5%, 1.5%) rotate(-0.6deg); } 40% { transform: scale(1.1) translate(2%, -2%) rotate(0.5deg); } 60% { transform: scale(1.1) translate(-1.5%, -1%) rotate(-0.3deg); } 80% { transform: scale(1.1) translate(2%, 1.5%) rotate(0.4deg); } 100% { transform: scale(1.1) translate(0, 0) rotate(0); } }
+@keyframes kb-swing { 0%, 100% { transform: scale(1.12) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+@keyframes kb-spin-in { 0% { transform: scale(1.5) rotate(-12deg); } 100% { transform: scale(1.05) rotate(0); } }
+@keyframes kb-drift-up { 0% { transform: scale(1.12) translateY(4%); } 100% { transform: scale(1.12) translateY(-4%); } }
+.anim-preview-punch_in { animation: kb-punch 2.4s cubic-bezier(0.2, 0.9, 0.2, 1) infinite; }
+.anim-preview-push_in { animation: kb-push 2.6s cubic-bezier(0.1, 0.6, 0.3, 1) infinite alternate; }
+.anim-preview-zoom_in_fast { animation: kb-zoom-fast 1.6s ease-in-out infinite alternate; }
+.anim-preview-zoom_out_fast { animation: kb-zoom-out-fast 1.6s ease-in-out infinite alternate; }
+.anim-preview-step_zoom { animation: kb-step 2.4s linear infinite; }
+.anim-preview-heartbeat { animation: kb-heartbeat 1.2s ease-in-out infinite; }
+.anim-preview-camera_shake { animation: kb-camshake 0.6s linear infinite; }
+.anim-preview-swing { animation: kb-swing 2.4s ease-in-out infinite; }
+.anim-preview-spin_in { animation: kb-spin-in 2.2s cubic-bezier(0.2, 0.9, 0.2, 1) infinite; }
+.anim-preview-drift_up { animation: kb-drift-up 2.8s ease-in-out infinite alternate; }
+
+/* ==========================================================================
+   Studio editor — design tokens & components
+   ========================================================================== */
+.st-root {
+  --st-bg: #0a0b0e;
+  --st-panel: #111216;
+  --st-panel-2: #16171c;
+  --st-border: rgba(255, 255, 255, 0.07);
+  --st-text: #e7e8ea;
+  --st-muted: #8b8f98;
+  --st-faint: #5f636d;
+  --st-accent: #f5c542;
+  --st-accent-soft: rgba(245, 197, 66, 0.14);
+  color-scheme: dark;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.st-viewer {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 40%, rgba(255, 255, 255, 0.035), transparent 70%),
+    var(--st-bg);
+}
+.st-viewer:fullscreen { background: #000; }
+
+/* Scrollbars */
+.st-root .st-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+.st-root .st-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.st-root .st-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.st-root .st-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.2); }
+
+/* Range slider with filled track */
+.st-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+  --pct: 50%;
+}
+.st-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--st-accent) 0 var(--pct), rgba(255, 255, 255, 0.1) var(--pct) 100%);
+}
+.st-range::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); }
+.st-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--st-accent); }
+.st-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 0 0 var(--st-accent-soft);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.st-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.st-range:hover::-webkit-slider-thumb { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 0 5px var(--st-accent-soft); }
+.st-range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.st-range:focus-visible { outline: none; }
+.st-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--st-accent); }
+
+/* Tooltips */
+.st-tip { position: relative; }
+.st-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 4px);
+  white-space: pre;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #23252c;
+  color: #f2f3f5;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition-delay: 0s;
+  z-index: 90;
+}
+.st-tip:hover::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.35s; }
+header .st-tip::after { bottom: auto; top: calc(100% + 8px); transform: translate(-50%, -4px); }
+header .st-tip:hover::after { transform: translate(-50%, 0); }
+
+/* Safe zone overlay */
+.st-safezone {
+  background: repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0 6px, rgba(239, 68, 68, 0.08) 6px 12px);
+  outline: 1px dashed rgba(248, 113, 113, 0.8);
+  outline-offset: -1px;
+}
+
+/* Popover entrance */
+@keyframes st-pop-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.st-pop { animation: st-pop-in 0.14s ease-out; }
+
+/* Selects inside the dark studio */
+.st-root select option, .st-root select optgroup { background: #16171c; color: #e7e8ea; }
+
+/* --- Timeline (react-timeline-editor) dark overrides --- */
+.st-timeline .timeline-editor {
+  width: 100% !important;
+  height: 100% !important;
+  background-color: var(--st-panel) !important;
+  font-family: inherit !important;
+}
+.st-timeline .timeline-editor-time-area {
+  height: 28px !important;
+  background-color: var(--st-panel-2);
+  border-bottom: 1px solid var(--st-border);
+}
+.st-timeline .timeline-editor-time-unit { border-right-color: rgba(255, 255, 255, 0.09) !important; }
+.st-timeline .timeline-editor-time-unit-big { border-right-color: rgba(255, 255, 255, 0.22) !important; }
+.st-timeline .timeline-editor-time-unit-scale {
+  color: var(--st-muted) !important;
+  font-size: 10px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+}
+.st-timeline .timeline-editor-edit-area { margin-top: 4px !important; }
+.st-timeline .timeline-editor-edit-row {
+  background-image: linear-gradient(var(--st-panel), var(--st-panel)), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 0) !important;
+  border-bottom: 1px solid var(--st-border);
+}
+.st-timeline .timeline-editor-edit-row:hover { background-image: linear-gradient(#14151a, #14151a), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 0) !important; }
+.st-timeline .timeline-editor-action {
+  background-color: transparent !important;
+  border-radius: 6px !important;
+  top: 3px !important;
+  height: calc(100% - 6px) !important;
+}
+.st-timeline .timeline-editor-action-left-stretch::after,
+.st-timeline .timeline-editor-action-right-stretch::after {
+  border-color: rgba(255, 255, 255, 0.7) !important;
+}
+.st-timeline .timeline-editor-cursor {
+  top: 28px !important;
+  height: calc(100% - 28px) !important;
+  border-left-color: #fff !important;
+  border-right-color: transparent !important;
+  z-index: 30;
+}
+.st-timeline .timeline-editor-cursor-top path { fill: #fff !important; }
+.st-timeline .timeline-editor-cursor-area { z-index: 31; }
+.st-timeline .timeline-editor-drag-line { border-left-color: var(--st-accent) !important; }
+.st-timeline ::-webkit-scrollbar { width: 8px; height: 8px; }
+.st-timeline ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 8px; }
+.st-timeline ::-webkit-scrollbar-track { background: transparent; }

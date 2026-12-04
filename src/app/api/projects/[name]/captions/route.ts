@@ -24,6 +24,7 @@ export async function POST(
       captionClips: body.captionClips,
       updatedWords: body.updatedWords,
       captionOffsetSec: body.captionOffsetSec,
+      retime: Boolean(body.retime),
     });
     return NextResponse.json({
       captionsAss: result.ass,

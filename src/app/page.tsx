@@ -34,7 +34,7 @@ import {
   Volume2,
   Wand2,
 } from 'lucide-react';
-import CapCutStudioTab from '@/components/CapCutStudioTab';
+import StudioEditor from '@/components/studio/StudioEditor';
 import CaptionStudioTab from '@/components/CaptionStudioTab';
 import HowToGuideModal from '@/components/HowToGuideModal';
 import NewProjectModal from '@/components/NewProjectModal';
@@ -430,6 +430,35 @@ export default function StickShortsStudioPage() {
     }
   };
 
+  /** Media swap from inside the editor: keeps the editor mounted and unsaved edits intact. */
+  const handleStudioReplaceMedia = async (sceneNumber: number, file: File) => {
+    if (!selectedName) return;
+    setUploadingScene(sceneNumber);
+    try {
+      if (dirty) await persistScriptIfNeeded();
+      const fd = new FormData();
+      fd.append('scene_number', String(sceneNumber));
+      fd.append('file', file);
+      const res = await fetch(`/api/projects/${encodeURIComponent(selectedName)}/images`, {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      const detailRes = await fetch(`/api/projects/${encodeURIComponent(selectedName)}`, { cache: 'no-store' });
+      if (detailRes.ok) {
+        const fresh: ProjectDetailResponse = await detailRes.json();
+        setDetail((prev) => (prev ? { ...prev, summary: fresh.summary } : fresh));
+      }
+      setMediaBust(Date.now());
+      showToast('ok', `Replaced Scene ${sceneNumber} media`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploadingScene(null);
+    }
+  };
+
   const handleGeneratePlaceholders = async (overwrite = false) => {
     if (!selectedName) return;
     setGeneratingPlaceholders(true);
@@ -570,10 +599,12 @@ export default function StickShortsStudioPage() {
     captionStyle?: CaptionStyleConfig;
     captionClips?: CaptionClip[];
     customAudioClips?: CustomAudioClip[];
-  }) => {
-    if (!selectedName || !editableScript) return;
+  }): Promise<AudioManifest | null> => {
+    if (!selectedName || !editableScript) return null;
     setRebuildingCaptions(true);
     try {
+      // Scene edits (trim / speed / motion) must be on disk before captions are re-timed.
+      if (dirty) await persistScriptIfNeeded();
       const style = customOpts?.captionStyle || {
         ...(DEFAULT_CAPTION_STYLE as CaptionStyleConfig),
         ...(editableScript.caption_style || {}),
@@ -585,6 +616,7 @@ export default function StickShortsStudioPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             caption_style: style,
+            retime: true,
             ...(customOpts?.captionClips ? { captionClips: customOpts.captionClips } : {}),
           }),
         }
@@ -618,9 +650,11 @@ export default function StickShortsStudioPage() {
           : prev
       );
       setDirty(false);
-      showToast('ok', 'Saved Studio layout, captions, audio clips, and rebuilt .ass/.srt');
+      showToast('ok', 'Saved edits, captions & audio — export is up to date');
+      return (latestManifest as AudioManifest) || null;
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Caption rebuild failed');
+      return null;
     } finally {
       setRebuildingCaptions(false);
     }
@@ -1145,7 +1179,7 @@ export default function StickShortsStudioPage() {
                   {
                     key: 'studio' as TabKey,
                     step: 'Editor',
-                    label: 'Studio Mode',
+                    label: 'Editor Studio',
                     done: summary.hasAudio && imagesReady,
                     icon: Clapperboard,
                   },
@@ -2150,7 +2184,9 @@ export default function StickShortsStudioPage() {
                           )}/files/images/${summary.images[0].filename}?t=${mediaBust}`
                         : null
                     }
-                    onRebuildCaptions={() => handleRebuildCaptions()}
+                    onRebuildCaptions={async () => {
+                      await handleRebuildCaptions();
+                    }}
                     rebuilding={rebuildingCaptions}
                   />
                 </motion.div>
@@ -2158,22 +2194,25 @@ export default function StickShortsStudioPage() {
 
               {/* CAPCUT-STYLE FULL-SCREEN STUDIO MODE */}
               {activeTab === 'studio' && (
-                <CapCutStudioTab
+                <StudioEditor
                   summary={summary}
                   script={editableScript}
                   audioManifest={detail?.audioManifest || null}
                   captionStyle={captionStyle}
                   videoSettings={videoSettings}
                   mediaBust={mediaBust}
+                  scriptDirty={dirty}
                   onExitStudio={() => setActiveTab('storyboard')}
-                  onChangeCaptionStyle={(next) => {
-                    setEditableScript({ ...editableScript, caption_style: next });
+                  onChangeScript={(next) => {
+                    setEditableScript(next);
                     setDirty(true);
                   }}
                   onSaveStudio={({ captionStyle: st, captionClips, customAudioClips }) =>
                     handleRebuildCaptions({ captionStyle: st, captionClips, customAudioClips })
                   }
                   onUploadCustomAudio={handleUploadCustomTrackAudio}
+                  onReplaceMedia={handleStudioReplaceMedia}
+                  replacingScene={uploadingScene}
                   onRenderVideo={handleRenderVideo}
                   saving={rebuildingCaptions}
                   rendering={renderingVideo}

@@ -28,6 +28,18 @@ npm run dev
 
 Open `http://localhost:3000` to create projects, edit scenes, copy prompts, drag-and-drop `scene_X.png` illustrations (or generate stick-figure test placeholders), synthesize voiceovers, preview karaoke captions, and render + preview `final_short.mp4`.
 
+## Editor Studio
+
+Open a project and pick **Editor Studio** for a full-screen, CapCut-style editor. Every edit previews live and exports identically: the motion, framing and color math is shared between the browser preview and FFmpeg.
+
+- **Motion:** 20+ camera moves (punch zoom, push-in, fast zooms, step zoom, heartbeat, camera shake, swing, spin-in, Ken Burns…) with per-scene intensity and easing, plus **custom keyframes** (drag the start and end crop frames).
+- **Photo & video edits:** fit, fill or blurred-background framing; scale, position, rotate and flip; 12 filters with strength; brightness, contrast, saturation and warmth.
+- **Video clips:** speed (0.25x–4x), trim in/out, reverse, and the clip's own audio, muted or mixed.
+- **Text:** captions and titles on two tracks, with templates (hook, "Did you know?", follow CTA, labels…), per-clip animations (pop, bounce, fade, slide up, zoom, word-by-word reveal), colors, size and box. Drag text directly on the preview.
+- **Audio:** music and SFX clips with trim, volume and fade in/out, plus auto-ducking of background music under the voice.
+- **Shorts/TikTok tools:** YouTube Shorts, TikTok and Reels safe-zone overlays, a thirds grid, a progress bar, and a readiness checklist (9:16, ≤60s, media, voice, captions).
+- **Workflow:** multi-track timeline with snapping, split, duplicate, undo/redo, filmstrip thumbnails and waveforms. Press `?` for keyboard shortcuts (Space, S, ⌘Z, ⌘S, arrows…).
+
 ## CLI Workflow
 
 1. **Create a new project & split script into 7–8 scenes:**
