@@ -40,6 +40,13 @@ Open a project and pick **Editor Studio** for a full-screen, CapCut-style editor
 - **Shorts/TikTok tools:** YouTube Shorts, TikTok and Reels safe-zone overlays, a thirds grid, a progress bar, and a readiness checklist (9:16, ≤60s, media, voice, captions).
 - **Workflow:** multi-track timeline with snapping, split, duplicate, undo/redo, filmstrip thumbnails and waveforms. Press `?` for keyboard shortcuts (Space, S, ⌘Z, ⌘S, arrows…).
 
+## Voices & Expressions
+
+- **90+ free voices** (Edge TTS, no key): kids & teens (real child voices plus age-tuned characters), male and female narrators across US/UK/AU/CA/IE/IN/PH/KE/NG accents, and 12 languages. Optional Google Cloud voices appear under **Premium** when a key is set.
+- **Voice picker:** search, category tabs, boy/girl and language filters, favorites, and a one-click audio sample on every card. The chosen voice, speed, pitch and engine are saved in `script.json` (`voice_settings`) and reused by `npm run audio`.
+- **Expressions, one per line:** each narration line can start with a cue such as `(Excited)`, `(Whisper)` or `(Giggly)`. In the app you pick it from the colored chip at the start of the line, and the whole line is highlighted. A cue lasts until the end of its line. Older `(Cue) … (/Cue)` text is converted automatically.
+- **24 presets** in three groups: emotion (happy, excited, confident, calm, curious, sad, angry, scared, shocked, sarcastic), delivery (whisper, shout, fast, slow, dramatic, mysterious, storyteller, pause first) and character (giggly, silly, sleepy, squeaky, monster, robot). You can also mix your own, e.g. `(Excited, fast)`.
+
 ## CLI Workflow
 
 1. **Create a new project & split script into 7–8 scenes:**

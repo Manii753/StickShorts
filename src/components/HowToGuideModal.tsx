@@ -47,7 +47,8 @@ const STEPS = [
     icon: Mic,
     color: 'bg-sky-100 text-sky-800',
     points: [
-      'Audition and choose from 12 free Edge TTS voices (zero keys needed) or Google Cloud voices at your chosen speed.',
+      'Browse 90+ free voices (kids & teens, accents, 12 languages) with search, filters and favorites. Hover a card to hear it. Your pick is saved with the project.',
+      'Give each line an expression (Excited, Whisper, Giggly, Robot…) from the colored chip at the start of the line. It applies to the whole line, no tags to type.',
       'Open "Caption Studio" to pick presets or customize font, size, colors, pill box/outline, position, and karaoke mode with live 9:16 preview.',
       'Click "Apply & Rebuild Captions" to update subtitles in <50ms without re-generating voice audio.',
     ],
@@ -145,7 +146,7 @@ export default function HowToGuideModal({ open, onClose }: HowToGuideModalProps)
                     Do I Need API Keys?
                   </div>
                   <p className="text-xs leading-relaxed text-emerald-800">
-                    No. Free Edge TTS (12 voices), offline script splitting, test stick-figures, and FFmpeg video rendering all work with <strong>zero keys</strong>. Optional Google Cloud TTS, Gemini, or OpenAI keys can be added anytime under <strong>API Keys & Engines</strong>.
+                    No. Free Edge TTS (90+ voices), offline script splitting, test stick-figures, and FFmpeg video rendering all work with <strong>zero keys</strong>. Optional Google Cloud TTS, Gemini, or OpenAI keys can be added anytime under <strong>API Keys & Engines</strong>.
                   </p>
                 </div>
 

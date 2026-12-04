@@ -4,7 +4,7 @@ import { generateProjectAudio } from '../lib/tts.mjs';
 function parseArgs(argv) {
   const args = argv.slice(2);
   let projectName = '';
-  let provider = 'auto';
+  let provider = undefined;
   let voice = '';
   let speed = undefined;
   let pitchHz = undefined;

@@ -160,12 +160,20 @@ export interface SceneItem {
   edit?: SceneEditConfig;
 }
 
+export interface VoiceSettingsConfig {
+  voice: string;
+  speed: number;
+  pitchHz: number;
+  provider?: 'auto' | 'edge' | 'google';
+}
+
 export interface ProjectScript {
   title: string;
   default_animation?: AnimationPresetId;
   transition?: TransitionPresetId;
   caption_style?: CaptionStyleConfig;
   video_settings?: VideoSettingsConfig;
+  voice_settings?: VoiceSettingsConfig;
   full_narration: string;
   scenes: SceneItem[];
 }

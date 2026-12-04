@@ -14,7 +14,6 @@ import {
   Download,
   FileText,
   Film,
-  FolderOpen,
   Image as ImageIcon,
   KeyRound,
   Loader2,
@@ -27,7 +26,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
-  Sparkles,
+  Search,
   Trash2,
   Type,
   Upload,
@@ -48,12 +47,9 @@ import {
   VIDEO_AUDIO_MODES,
   VOICE_CATALOG,
 } from '@/../lib/constants.mjs';
-import {
-  applyExpressionToSelectionOrLine,
-  EXPRESSION_TAG_BUTTONS,
-  EXPRESSIVE_DEMO_TEXT,
-  stripExpressionCues,
-} from '@/../lib/expressions.mjs';
+import { stripExpressionCues } from '@/../lib/expressions.mjs';
+import VoicesTab, { type VoiceSettingsState } from '@/components/VoicesTab';
+import ExpressionEditor from '@/components/voice/ExpressionEditor';
 import type {
   AnimationPresetId,
   AudioManifest,
@@ -122,6 +118,7 @@ export default function StickShortsStudioPage() {
 
   const [activeTab, setActiveTab] = useState<TabKey>('storyboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [projectQuery, setProjectQuery] = useState('');
   const [showNewModal, setShowNewModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
@@ -132,7 +129,7 @@ export default function StickShortsStudioPage() {
   const [savingScript, setSavingScript] = useState(false);
   const [generatingAudio, setGeneratingAudio] = useState(false);
   const [rebuildingCaptions, setRebuildingCaptions] = useState(false);
-  const [previewingVoice, setPreviewingVoice] = useState(false);
+  const [previewingLineScene, setPreviewingLineScene] = useState<number | null>(null);
   const [renderingVideo, setRenderingVideo] = useState(false);
   const [generatingPlaceholders, setGeneratingPlaceholders] = useState(false);
   const [uploadingScene, setUploadingScene] = useState<number | null>(null);
@@ -144,10 +141,7 @@ export default function StickShortsStudioPage() {
   const [ttsVoice, setTtsVoice] = useState<string>('en-US-AndrewNeural');
   const [ttsSpeed, setTtsSpeed] = useState<number>(1.1);
   const [ttsPitchHz, setTtsPitchHz] = useState<number>(0);
-  const [voiceCategory, setVoiceCategory] = useState<'all' | 'kids' | 'male' | 'female' | 'google'>('all');
   const [generateCaptions, setGenerateCaptions] = useState(true);
-  const [expressionTestText, setExpressionTestText] = useState(EXPRESSIVE_DEMO_TEXT);
-  const [previewingExpressive, setPreviewingExpressive] = useState(false);
 
   const [logs, setLogs] = useState<string[]>([]);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -155,30 +149,17 @@ export default function StickShortsStudioPage() {
   const [mediaBust, setMediaBust] = useState<number>(Date.now());
 
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
-  const narrationRefs = useRef<Map<number, HTMLTextAreaElement>>(new Map());
-  const testerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  const applyCueToField = (
-    el: HTMLTextAreaElement | null | undefined,
-    currentVal: string,
-    cueTag: string,
-    commit: (nextVal: string) => void
-  ) => {
-    const start = el ? el.selectionStart : currentVal.length;
-    const end = el ? el.selectionEnd : currentVal.length;
-    const { nextText, nextSelStart, nextSelEnd } = applyExpressionToSelectionOrLine(
-      currentVal,
-      start,
-      end,
-      cueTag
-    );
-    commit(nextText);
-    if (el) {
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(nextSelStart, nextSelEnd);
-      });
-    }
+  const updateVoiceSettings = (patch: Partial<VoiceSettingsState>) => {
+    if (patch.provider !== undefined) setTtsProvider(patch.provider);
+    if (patch.voice !== undefined) setTtsVoice(patch.voice);
+    if (patch.speed !== undefined) setTtsSpeed(patch.speed);
+    if (patch.pitchHz !== undefined) setTtsPitchHz(patch.pitchHz);
+    setEditableScript((prev) => {
+      if (!prev) return prev;
+      const base = prev.voice_settings || { voice: ttsVoice, speed: ttsSpeed, pitchHz: ttsPitchHz, provider: ttsProvider };
+      return { ...prev, voice_settings: { ...base, ...patch } };
+    });
+    setDirty(true);
   };
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
@@ -233,6 +214,13 @@ export default function StickShortsStudioPage() {
         const data: ProjectDetailResponse = await res.json();
         setDetail(data);
         setEditableScript(data.script);
+        const vs = data.script.voice_settings;
+        if (vs) {
+          if (vs.voice) setTtsVoice(vs.voice);
+          if (Number.isFinite(vs.speed)) setTtsSpeed(vs.speed);
+          if (Number.isFinite(vs.pitchHz)) setTtsPitchHz(vs.pitchHz);
+          if (vs.provider) setTtsProvider(vs.provider);
+        }
         setDirty(false);
         setMediaBust(Date.now());
       } catch (err) {
@@ -489,22 +477,19 @@ export default function StickShortsStudioPage() {
     }
   };
 
-  const handlePreviewVoice = async (customText?: string) => {
-    const isCustom = typeof customText === 'string';
-    if (isCustom) setPreviewingExpressive(true);
-    else setPreviewingVoice(true);
+  const handlePreviewVoice = async (text: string, sceneNumber: number) => {
+    setPreviewingLineScene(sceneNumber);
     try {
       const selectedVoiceMeta = VOICE_CATALOG.find((v) => v.id === ttsVoice);
-      const providerForVoice = selectedVoiceMeta?.provider || 'edge';
       const res = await fetch('/api/voices/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          provider: providerForVoice,
+          provider: selectedVoiceMeta?.provider || 'edge',
           voice: ttsVoice,
           speed: ttsSpeed,
           pitchHz: ttsPitchHz,
-          ...(isCustom ? { text: customText } : {}),
+          text,
         }),
       });
       if (!res.ok) {
@@ -520,8 +505,7 @@ export default function StickShortsStudioPage() {
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Voice preview failed');
     } finally {
-      setPreviewingVoice(false);
-      setPreviewingExpressive(false);
+      setPreviewingLineScene(null);
     }
   };
 
@@ -834,87 +818,119 @@ export default function StickShortsStudioPage() {
     summary!.sceneCount > 0 &&
     summary!.readyImagesCount === summary!.sceneCount;
 
+  const filteredProjects = projects.filter((p) => {
+    const q = projectQuery.trim().toLowerCase();
+    return !q || p.title.toLowerCase().includes(q) || p.name.toLowerCase().includes(q);
+  });
+
+  const pipelineSteps = summary
+    ? [
+        { key: 'storyboard' as TabKey, n: 1, label: 'Scenes', hint: `${summary.readyImagesCount}/${summary.sceneCount} visuals`, done: imagesReady, icon: ImageIcon },
+        { key: 'audio' as TabKey, n: 2, label: 'Voice', hint: summary.hasAudio ? `${summary.totalDuration.toFixed(1)}s voiceover` : 'Pick a narrator', done: summary.hasAudio, icon: Mic },
+        { key: 'captions' as TabKey, n: 3, label: 'Captions', hint: summary.hasCaptions ? 'Styled & timed' : 'Style subtitles', done: summary.hasCaptions, icon: Type },
+        { key: 'studio' as TabKey, n: 4, label: 'Edit', hint: 'Timeline, zooms, effects', done: summary.hasAudio && imagesReady, icon: Clapperboard },
+        { key: 'render' as TabKey, n: 5, label: 'Export', hint: summary.hasOutput ? formatBytes(summary.outputSizeBytes) + ' MP4' : 'Render 9:16 MP4', done: summary.hasOutput, icon: Film },
+      ]
+    : [];
+
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-[#f5f6fa] text-slate-900">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-[#f4f5f9] text-slate-900">
       <audio ref={audioPlayerRef} className="hidden" />
 
-      {/* Fixed Non-Scrolling Collapsible Sidebar */}
+      {/* Sidebar */}
       <aside
-        className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col lg:h-screen lg:overflow-hidden transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:w-[72px] p-3' : 'lg:w-72 p-4'
+        className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-white flex flex-col lg:h-screen lg:overflow-hidden transition-[width] duration-200 ${
+          sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-[280px]'
         }`}
       >
-        <div
-          className={`mb-4 flex items-center ${
-            sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-amber-300 font-black text-base shadow-sm">
+        <div className={`flex items-center px-4 pt-4 pb-3 ${sidebarCollapsed ? 'flex-col gap-3' : 'justify-between'}`}>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 text-[15px] font-black text-amber-300 shadow-sm ring-1 ring-black/5">
               S
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-400" />
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <h1 className="text-base font-bold leading-tight text-slate-900 truncate">
-                  StickShorts
-                </h1>
-                <p className="text-[11px] font-medium text-slate-500 truncate">
-                  9:16 Video Studio
-                </p>
+                <h1 className="truncate text-[15px] font-bold leading-tight tracking-tight text-slate-900">StickShorts</h1>
+                <p className="truncate text-[11px] font-medium text-slate-400">Shorts studio · 9:16</p>
               </div>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden lg:inline-flex rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </button>
+        </div>
 
-          <div className="flex items-center gap-1">
-            {!sidebarCollapsed && (
+        <div className="px-4">
+          <button
+            type="button"
+            onClick={() => setShowNewModal(true)}
+            title="New StickShort"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-[13px] font-semibold text-white shadow-sm shadow-slate-900/20 hover:bg-slate-800 transition cursor-pointer"
+          >
+            <Plus className="h-4 w-4 shrink-0 text-amber-300" />
+            {!sidebarCollapsed && <span>New Short</span>}
+          </button>
+        </div>
+
+        {!sidebarCollapsed && (
+          <div className="px-4 pt-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Projects · {projects.length}</span>
               <button
                 type="button"
                 onClick={() => loadProjects()}
                 title="Refresh projects"
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer"
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
               </button>
+            </div>
+            {projects.length > 4 && (
+              <label className="relative mb-2 block">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={projectQuery}
+                  onChange={(e) => setProjectQuery(e.target.value)}
+                  placeholder="Find a project"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2 text-xs focus:border-slate-400 focus:bg-white focus:outline-none"
+                />
+              </label>
             )}
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden lg:inline-flex rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer"
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen className="h-3.5 w-3.5" />
-              ) : (
-                <PanelLeftClose className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowNewModal(true)}
-          title="New StickShort"
-          className={`mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition cursor-pointer ${
-            sidebarCollapsed ? 'px-0' : 'px-3'
-          }`}
-        >
-          <Plus className="h-4 w-4 shrink-0 text-amber-300" />
-          {!sidebarCollapsed && <span>New StickShort</span>}
-        </button>
-
-        {!sidebarCollapsed && (
-          <div className="mb-2 flex items-center justify-between px-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Projects ({projects.length})
-            </span>
           </div>
         )}
 
-        <div className="flex-1 min-h-0 space-y-2 overflow-hidden">
-          {projects.map((p, idx) => {
+        <nav className={`flex-1 min-h-0 overflow-y-auto pb-3 ${sidebarCollapsed ? 'mt-4 space-y-2 px-3' : 'space-y-1 px-2.5'}`}>
+          {filteredProjects.map((p) => {
             const active = p.name === selectedName;
-            const imgsDone = p.readyImagesCount === p.sceneCount && p.sceneCount > 0;
+            const thumb = p.images.find((im) => im.exists && im.mediaType === 'image' && im.filename);
+            const stages = [
+              p.readyImagesCount === p.sceneCount && p.sceneCount > 0,
+              p.hasAudio,
+              p.hasCaptions,
+              p.hasOutput,
+            ];
+            const doneCount = stages.filter(Boolean).length;
+            const thumbEl = (
+              <span className="relative flex h-12 w-[27px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-200">
+                {thumb ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/projects/${encodeURIComponent(p.name)}/files/images/${thumb.filename}?t=${mediaBust}`}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <Film className="h-3.5 w-3.5 text-slate-300" />
+                )}
+              </span>
+            );
 
             if (sidebarCollapsed) {
               return (
@@ -922,14 +938,12 @@ export default function StickShortsStudioPage() {
                   key={p.name}
                   type="button"
                   onClick={() => setSelectedName(p.name)}
-                  title={`${p.title} (${p.readyImagesCount}/${p.sceneCount} imgs)`}
-                  className={`flex h-10 w-full items-center justify-center rounded-xl border text-xs font-bold transition cursor-pointer ${
-                    active
-                      ? 'border-slate-900 bg-amber-100 text-slate-900 shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  title={p.title}
+                  className={`flex w-full justify-center rounded-xl p-1.5 transition cursor-pointer ${
+                    active ? 'bg-amber-100 ring-2 ring-slate-900' : 'hover:bg-slate-100'
                   }`}
                 >
-                  {String(idx + 1).padStart(2, '0')}
+                  {thumbEl}
                 </button>
               );
             }
@@ -937,310 +951,256 @@ export default function StickShortsStudioPage() {
             return (
               <div
                 key={p.name}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedName(p.name)}
-                className={`group cursor-pointer rounded-xl border p-2.5 transition ${
-                  active
-                    ? 'border-slate-900 bg-amber-50/60 shadow-sm'
-                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                onKeyDown={(e) => e.key === 'Enter' && setSelectedName(p.name)}
+                className={`group relative flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
+                  active ? 'bg-slate-900 text-white shadow-sm' : 'hover:bg-slate-100/80'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-slate-900">{p.title}</p>
-                    <p className="truncate font-mono text-[10px] text-slate-400">
-                      {p.name}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteProject(p.name);
-                    }}
-                    title="Delete project"
-                    className="opacity-0 group-hover:opacity-100 rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] font-semibold">
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 ${
-                      imgsDone
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {p.readyImagesCount}/{p.sceneCount} imgs
-                  </span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 ${
-                      p.hasAudio
-                        ? 'bg-sky-100 text-sky-800'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {p.hasAudio ? `${p.totalDuration.toFixed(1)}s` : 'No VO'}
-                  </span>
-                  {p.hasOutput && (
-                    <span className="rounded-md bg-amber-200 px-1.5 py-0.5 text-amber-950">
-                      MP4
+                {thumbEl}
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate text-[13px] font-semibold ${active ? 'text-white' : 'text-slate-800'}`}>{p.title}</p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="flex gap-0.5" aria-label={`${doneCount} of 4 steps done`}>
+                      {stages.map((ok, i) => (
+                        <span
+                          key={i}
+                          className={`h-1 w-4 rounded-full ${ok ? (active ? 'bg-amber-300' : 'bg-emerald-500') : active ? 'bg-white/20' : 'bg-slate-200'}`}
+                        />
+                      ))}
+                    </div>
+                    <span className={`truncate text-[10.5px] ${active ? 'text-white/60' : 'text-slate-400'}`}>
+                      {p.hasOutput ? 'Exported' : p.hasAudio ? `${p.totalDuration.toFixed(0)}s · voiced` : `${p.sceneCount} scenes`}
                     </span>
-                  )}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteProject(p.name);
+                  }}
+                  title="Delete project"
+                  aria-label={`Delete ${p.title}`}
+                  className={`rounded-md p-1 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer ${
+                    active ? 'text-white/50 hover:bg-white/10 hover:text-red-300' : 'text-slate-400 hover:bg-red-50 hover:text-red-600'
+                  }`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
             );
           })}
 
           {!loadingList && projects.length === 0 && !sidebarCollapsed && (
-            <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
-              No projects yet. Click &ldquo;New StickShort&rdquo; to begin.
+            <div className="mx-1.5 rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+              No projects yet. Create your first Short to begin.
             </div>
           )}
-        </div>
+          {projects.length > 0 && filteredProjects.length === 0 && !sidebarCollapsed && (
+            <p className="px-2 py-3 text-center text-xs text-slate-400">No match for “{projectQuery}”.</p>
+          )}
+        </nav>
 
-        <div className="mt-3 space-y-2 pt-3 border-t border-slate-100 shrink-0">
+        <div className={`shrink-0 space-y-1 border-t border-slate-100 py-3 ${sidebarCollapsed ? 'px-3' : 'px-2.5'}`}>
           <button
             type="button"
             onClick={() => setShowGuideModal(true)}
-            title="How to Use StickShorts"
-            className={`flex w-full items-center rounded-xl border border-amber-200 bg-amber-50/70 py-2 text-left hover:bg-amber-100/70 transition cursor-pointer ${
-              sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
+            title="How to use StickShorts"
+            className={`flex w-full items-center gap-2.5 rounded-xl py-2 text-left text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer ${
+              sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'
             }`}
           >
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 shrink-0 text-amber-700" />
-              {!sidebarCollapsed && (
-                <div>
-                  <p className="text-xs font-semibold text-slate-900">How to Use Guide</p>
-                  <p className="text-[10px] text-slate-500">4-step workflow & tips</p>
-                </div>
-              )}
-            </div>
+            <BookOpen className="h-4 w-4 shrink-0 text-amber-600" />
+            {!sidebarCollapsed && <span className="text-[13px] font-medium">How it works</span>}
           </button>
-
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
-            title="API Keys & Engines"
-            className={`flex w-full items-center rounded-xl border border-slate-200 bg-slate-50 py-2 text-left hover:bg-slate-100 transition cursor-pointer ${
-              sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
+            title="API keys & engines"
+            className={`flex w-full items-center gap-2.5 rounded-xl py-2 text-left text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer ${
+              sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'
             }`}
           >
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 shrink-0 text-slate-600" />
-              {!sidebarCollapsed && (
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">API Keys & Engines</p>
-                  <p className="text-[10px] text-slate-500">
-                    {hasGoogleKey ? 'Google TTS + Free Edge' : 'Free Edge TTS Active'}
-                  </p>
-                </div>
-              )}
-            </div>
-            {!sidebarCollapsed && <span className="h-2 w-2 rounded-full bg-emerald-500" />}
+            <KeyRound className="h-4 w-4 shrink-0 text-slate-500" />
+            {!sidebarCollapsed && (
+              <>
+                <span className="flex-1 text-[13px] font-medium">Settings</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  {hasGoogleKey ? 'Free + Google' : 'Free voices'}
+                </span>
+              </>
+            )}
           </button>
         </div>
       </aside>
 
-      {/* Independently Scrolling Main Workspace */}
-      <main className="flex-1 min-w-0 lg:h-screen lg:overflow-y-auto p-4 sm:p-6 lg:p-8">
+      {/* Main workspace */}
+      <main className="flex-1 min-w-0 lg:h-screen lg:overflow-y-auto">
         <AnimatePresence>
           {toast && (
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-lg ${
-                toast.type === 'ok'
-                  ? 'border-slate-800 bg-slate-900 text-white'
-                  : 'border-red-600 bg-red-600 text-white'
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              role="status"
+              className={`fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-2.5 rounded-xl px-4 py-3 text-[13px] font-medium shadow-xl ${
+                toast.type === 'ok' ? 'bg-slate-900 text-white' : 'bg-red-600 text-white'
               }`}
             >
+              {toast.type === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" /> : <span className="text-base leading-none">!</span>}
               {toast.text}
             </motion.div>
           )}
         </AnimatePresence>
 
         {!selectedName || !editableScript || !summary ? (
-          <div className="flex h-[70vh] items-center justify-center">
+          <div className="flex h-[80vh] items-center justify-center p-6">
             {loadingDetail ? (
               <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
             ) : (
-              <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-                <FolderOpen className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <h2 className="text-lg font-bold text-slate-900">Select or Create a StickShort</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Write your story, add stick-figure illustrations with smooth animations, pick a voice, and export a 9:16 MP4.
+              <div className="max-w-md text-center">
+                <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-200 to-rose-200 shadow-inner">
+                  <Clapperboard className="h-7 w-7 text-slate-800" />
+                </div>
+                <h2 className="text-xl font-bold tracking-tight text-slate-900">Make your first Short</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                  Write a story, drop in stick-figure art or clips, pick a free voice, then edit and export a 9:16 video.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setShowNewModal(true)}
+                  className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4 text-amber-300" /> New Short
+                </button>
               </div>
             )}
           </div>
         ) : (
-          <div className="mx-auto max-w-6xl space-y-5">
-            {/* Project Header + Guided 4-Step Pipeline */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="flex-1 min-w-0">
-                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600">
-                      projects/{summary.name}
-                    </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                      {editableScript.scenes.length} Scenes
-                    </span>
-                    {summary.hasAudio && (
-                      <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
-                        {summary.totalDuration.toFixed(1)}s Voiceover
-                      </span>
-                    )}
-                    {dirty && (
-                      <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                        Unsaved edits
-                      </span>
-                    )}
+          <>
+            {/* Sticky project header */}
+            <header className="z-30 border-b lg:sticky lg:top-0 border-slate-200/70 bg-[#f4f5f9]/85 backdrop-blur-md">
+              <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-4 sm:px-6 lg:px-8">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                      <span>Projects</span>
+                      <span>/</span>
+                      <span className="font-mono text-slate-500">{summary.name}</span>
+                      {dirty ? (
+                        <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Unsaved
+                        </span>
+                      ) : (
+                        <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-semibold text-slate-500 ring-1 ring-slate-200">
+                          <Check className="h-3 w-3 text-emerald-600" /> Saved
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={editableScript.title}
+                      aria-label="Project title"
+                      onChange={(e) => {
+                        setEditableScript({ ...editableScript, title: e.target.value });
+                        setDirty(true);
+                      }}
+                      className="-ml-1 mt-0.5 w-full rounded-lg bg-transparent px-1 text-xl font-bold tracking-tight text-slate-900 hover:bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-200 sm:text-2xl"
+                    />
                   </div>
-                  <input
-                    type="text"
-                    value={editableScript.title}
-                    onChange={(e) => {
-                      setEditableScript({ ...editableScript, title: e.target.value });
-                      setDirty(true);
-                    }}
-                    className="w-full bg-transparent text-xl sm:text-2xl font-bold tracking-tight text-slate-900 focus:outline-none focus:underline"
-                  />
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowGuideModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition cursor-pointer"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    Guide
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveScript}
-                    disabled={savingScript || !dirty}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition cursor-pointer"
-                  >
-                    {savingScript ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                    Save Changes
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleRenderVideo}
-                    disabled={renderingVideo}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-60 transition cursor-pointer"
-                  >
-                    {renderingVideo ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Film className="h-3.5 w-3.5 text-amber-300" />
-                    )}
-                    Render MP4
-                  </button>
-                </div>
-              </div>
-
-              {/* Guided Stepper */}
-              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-slate-100 pt-4">
-                {[
-                  {
-                    key: 'storyboard' as TabKey,
-                    step: 'Step 1 & 2',
-                    label: 'Scenes & Motion',
-                    done: imagesReady,
-                    icon: ImageIcon,
-                  },
-                  {
-                    key: 'audio' as TabKey,
-                    step: 'Step 3',
-                    label: 'Voices & Timing',
-                    done: summary.hasAudio,
-                    icon: Volume2,
-                  },
-                  {
-                    key: 'captions' as TabKey,
-                    step: 'Step 4',
-                    label: 'Caption Studio',
-                    done: summary.hasCaptions,
-                    icon: Type,
-                  },
-                  {
-                    key: 'studio' as TabKey,
-                    step: 'Editor',
-                    label: 'Editor Studio',
-                    done: summary.hasAudio && imagesReady,
-                    icon: Clapperboard,
-                  },
-                  {
-                    key: 'render' as TabKey,
-                    step: 'Step 5',
-                    label: 'Render & Export',
-                    done: summary.hasOutput,
-                    icon: Film,
-                  },
-                  {
-                    key: 'prompts' as TabKey,
-                    step: 'Export',
-                    label: 'Prompts (.txt)',
-                    done: true,
-                    icon: FileText,
-                  },
-                ].map(({ key, step, label, done, icon: Icon }) => {
-                  const isActive = activeTab === key;
-                  return (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
-                      key={key}
                       type="button"
-                      onClick={() => setActiveTab(key)}
-                      className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                        isActive
-                          ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                          : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-white'
+                      onClick={() => setActiveTab('prompts')}
+                      title="Export all image prompts as a .txt file"
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition cursor-pointer ${
+                        activeTab === 'prompts' ? 'bg-slate-200 text-slate-900' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                       }`}
                     >
-                      <div
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                          isActive
-                            ? 'bg-white/15 text-amber-300'
-                            : done
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-slate-200/70 text-slate-500'
-                        }`}
-                      >
-                        {done && !isActive && key !== 'prompts' ? (
-                          <CheckCircle2 className="h-4 w-4" />
-                        ) : (
-                          <Icon className="h-4 w-4" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className={`text-[10px] font-semibold uppercase tracking-wider ${
-                            isActive ? 'text-amber-300' : 'text-slate-400'
+                      <FileText className="h-3.5 w-3.5" /> Prompts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveScript}
+                      disabled={savingScript || !dirty}
+                      title="Save (Ctrl/Cmd + S)"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-40 transition cursor-pointer"
+                    >
+                      {savingScript ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('studio')}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3.5 text-xs font-bold text-slate-950 shadow-sm shadow-orange-500/20 hover:brightness-105 transition cursor-pointer"
+                    >
+                      <Wand2 className="h-3.5 w-3.5" /> Open Editor
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRenderVideo}
+                      disabled={renderingVideo}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-60 transition cursor-pointer"
+                    >
+                      {renderingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-amber-300" />}
+                      {renderingVideo ? 'Rendering…' : 'Export MP4'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stepper */}
+                <nav aria-label="Workflow" className="-mx-1 flex overflow-x-auto pb-0">
+                  {pipelineSteps.map(({ key, n, label, hint, done, icon: Icon }, i) => {
+                    const isActive = activeTab === key;
+                    return (
+                      <React.Fragment key={key}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab(key)}
+                          aria-current={isActive ? 'step' : undefined}
+                          className={`group relative flex min-w-[150px] flex-1 items-center gap-2.5 px-2 pb-3 pt-1 text-left transition cursor-pointer ${
+                            isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'
                           }`}
                         >
-                          {step}
-                        </p>
-                        <p className="truncate text-xs font-semibold">{label}</p>
-                      </div>
-                    </button>
-                  );
-                })}
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition ${
+                              isActive
+                                ? 'bg-slate-900 text-amber-300 shadow-sm'
+                                : done
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-white text-slate-400 ring-1 ring-slate-200 group-hover:ring-slate-300'
+                            }`}
+                          >
+                            {done && !isActive ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : isActive ? <Icon className="h-3.5 w-3.5" /> : n}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-[13px] font-semibold leading-tight">{label}</span>
+                            <span className="block truncate text-[10.5px] font-medium text-slate-400">{hint}</span>
+                          </span>
+                          <span
+                            className={`absolute inset-x-2 bottom-0 h-[2.5px] rounded-full transition ${
+                              isActive ? 'bg-slate-900' : 'bg-transparent group-hover:bg-slate-300'
+                            }`}
+                          />
+                        </button>
+                        {i < pipelineSteps.length - 1 && (
+                          <span className="hidden shrink-0 items-center pb-3 sm:flex" aria-hidden>
+                            <span className={`h-px w-5 ${done ? 'bg-emerald-400' : 'bg-slate-300'}`} />
+                          </span>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </nav>
               </div>
-            </div>
+            </header>
 
+          <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
             {/* Animated Tab Content */}
             <AnimatePresence mode="wait">
               {activeTab === 'storyboard' && (
@@ -1512,7 +1472,7 @@ export default function StickShortsStudioPage() {
                           </div>
 
                           {/* Narration & Prompt Editor */}
-                          <div className="flex flex-col justify-between gap-3">
+                          <div className="flex flex-col gap-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="inline-flex h-6 items-center rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white">
@@ -1705,56 +1665,23 @@ export default function StickShortsStudioPage() {
                                 <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                                   Spoken Narration{' '}
                                   {isKeepVideoAudio
-                                    ? '(Skipped — using video clip audio)'
-                                    : '(Select any line or text, then click a cue — stays active for the whole line)'}
+                                    ? '· skipped, using the clip audio'
+                                    : '· one expression per line'}
                                 </label>
                               </div>
-                              <textarea
-                                rows={3}
-                                ref={(el) => {
-                                  if (el) narrationRefs.current.set(scene.scene_number, el);
-                                  else narrationRefs.current.delete(scene.scene_number);
-                                }}
-                                value={scene.narration_segment}
-                                disabled={isKeepVideoAudio}
-                                onChange={(e) =>
-                                  handleSceneChange(idx, 'narration_segment', e.target.value)
-                                }
-                                className={`w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-slate-400 focus:outline-none ${
-                                  isKeepVideoAudio
-                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                    : 'bg-slate-50 text-slate-900 focus:bg-white'
-                                }`}
-                              />
-                              {!isKeepVideoAudio && (
-                                <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                                  <span className="text-[10px] font-semibold text-slate-400 mr-1">
-                                    Apply to Line / Selection:
-                                  </span>
-                                  {EXPRESSION_TAG_BUTTONS.map((btn) => (
-                                    <button
-                                      key={btn.tag}
-                                      type="button"
-                                      onMouseDown={(e) => e.preventDefault()}
-                                      onClick={() =>
-                                        applyCueToField(
-                                          narrationRefs.current.get(scene.scene_number),
-                                          scene.narration_segment,
-                                          btn.tag,
-                                          (nextVal) =>
-                                            handleSceneChange(idx, 'narration_segment', nextVal)
-                                        )
-                                      }
-                                      className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
-                                        btn.tag === '(Normal)'
-                                          ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900'
-                                      }`}
-                                    >
-                                      {btn.label}
-                                    </button>
-                                  ))}
-                                </div>
+                              {isKeepVideoAudio ? (
+                                <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-400">
+                                  {stripExpressionCues(scene.narration_segment) || 'No narration'}
+                                </p>
+                              ) : (
+                                <ExpressionEditor
+                                  size="sm"
+                                  value={scene.narration_segment}
+                                  onChange={(next) => handleSceneChange(idx, 'narration_segment', next)}
+                                  onPreviewLine={(line) => handlePreviewVoice(line, scene.scene_number)}
+                                  previewing={previewingLineScene === scene.scene_number}
+                                  placeholder="What should the narrator say?"
+                                />
                               )}
                             </div>
 
@@ -1780,381 +1707,35 @@ export default function StickShortsStudioPage() {
               )}
 
               {/* STEP 3: VOICES & CAPTIONS */}
-              {activeTab === 'audio' && (
+              {activeTab === 'audio' && editableScript && (
                 <motion.div
                   key="audio"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.18 }}
-                  className="grid grid-cols-1 gap-6 lg:grid-cols-2"
                 >
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                    <div>
-                      <h2 className="text-lg font-bold text-slate-900">Voiceover & Timing</h2>
-                      <p className="text-xs text-slate-500">
-                        Pick a voice, preview how it sounds, and synthesize aligned scene audio.
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                        TTS Provider
-                      </label>
-                      <select
-                        value={ttsProvider}
-                        onChange={(e) =>
-                          setTtsProvider(e.target.value as 'auto' | 'edge' | 'google')
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800"
-                      >
-                        <option value="auto">
-                          Auto ({hasGoogleKey ? 'Google Cloud for Google voices, Edge for free voices' : 'Free Edge TTS'})
-                        </option>
-                        <option value="edge">Edge TTS (Free — 28 Voices incl. Kids, No Key Needed)</option>
-                        <option value="google">Google Cloud Text-to-Speech (Requires Key)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <label className="text-xs font-semibold text-slate-700">
-                          Narrator Voice ({VOICE_CATALOG.length} Presets)
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => handlePreviewVoice()}
-                          disabled={previewingVoice}
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-200 cursor-pointer"
-                        >
-                          {previewingVoice ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <Play className="h-3 w-3" />
-                          )}
-                          Audition Voice
-                        </button>
-                      </div>
-
-                      {/* Voice Category Filter Pills */}
-                      <div className="mb-2 flex flex-wrap gap-1.5">
-                        {[
-                          { id: 'all' as const, label: 'All Voices' },
-                          { id: 'kids' as const, label: 'Kids & Youth' },
-                          { id: 'male' as const, label: 'Male' },
-                          { id: 'female' as const, label: 'Female' },
-                          { id: 'google' as const, label: 'Google Cloud' },
-                        ].map((cat) => (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => {
-                              setVoiceCategory(cat.id);
-                              if (cat.id !== 'all') {
-                                const firstMatch = VOICE_CATALOG.find((v) => v.category === cat.id);
-                                if (firstMatch) {
-                                  setTtsVoice(firstMatch.id);
-                                  setTtsPitchHz(firstMatch.defaultPitch ?? 0);
-                                }
-                              }
-                            }}
-                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                              voiceCategory === cat.id
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
-                            }`}
-                          >
-                            {cat.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <select
-                        value={ttsVoice}
-                        onChange={(e) => {
-                          const nextId = e.target.value;
-                          setTtsVoice(nextId);
-                          const found = VOICE_CATALOG.find((v) => v.id === nextId);
-                          if (found) setTtsPitchHz(found.defaultPitch ?? 0);
-                        }}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800"
-                      >
-                        {(
-                          [
-                            { cat: 'kids', heading: 'Kids & Youth (Free Edge TTS — Boy & Girl)' },
-                            { cat: 'male', heading: 'Male Narrators (Free Edge TTS)' },
-                            { cat: 'female', heading: 'Female Narrators (Free Edge TTS)' },
-                            { cat: 'google', heading: 'Google Cloud TTS (API Key Required)' },
-                          ] as const
-                        )
-                          .filter((g) => voiceCategory === 'all' || voiceCategory === g.cat)
-                          .map((group) => (
-                            <optgroup key={group.cat} label={group.heading}>
-                              {VOICE_CATALOG.filter((v) => v.category === group.cat).map((v) => (
-                                <option key={v.id} value={v.id}>
-                                  {v.label} — {v.gender} • {v.style}
-                                  {v.defaultPitch ? ` (+${v.defaultPitch}Hz)` : ''}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
-                          <span>Speaking Speed</span>
-                          <span className="font-mono text-slate-900">{ttsSpeed.toFixed(2)}x</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0.85}
-                          max={1.35}
-                          step={0.05}
-                          value={ttsSpeed}
-                          onChange={(e) => setTtsSpeed(Number(e.target.value))}
-                          className="w-full accent-slate-900"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
-                          <span>Voice Pitch</span>
-                          <span className="font-mono text-slate-900">
-                            {ttsPitchHz >= 0 ? `+${ttsPitchHz}` : ttsPitchHz}Hz
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-30}
-                          max={60}
-                          step={2}
-                          value={ttsPitchHz}
-                          onChange={(e) => setTtsPitchHz(Number(e.target.value))}
-                          className="w-full accent-slate-900"
-                        />
-                      </div>
-                    </div>
-
-                    <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 cursor-pointer">
-                      <div>
-                        <p className="text-xs font-semibold text-slate-800">
-                          Generate Karaoke Subtitles (.ass & .srt)
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Word-synced overlay file for video render (never drawn onto images)
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={generateCaptions}
-                        onChange={(e) => setGenerateCaptions(e.target.checked)}
-                        className="h-4 w-4 accent-slate-900"
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={handleGenerateAudio}
-                      disabled={generatingAudio}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
-                    >
-                      {generatingAudio ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Mic className="h-4 w-4 text-amber-300" />
-                      )}
-                      Generate Scene Audio
-                    </button>
-
-                    {detail.audioManifest && (
-                      <div className="space-y-2 pt-2">
-                        <p className="text-xs font-semibold text-slate-500">
-                          Synced Scene Durations ({detail.audioManifest.totalDuration.toFixed(2)}s total)
-                        </p>
-                        <div className="space-y-1.5">
-                          {detail.audioManifest.scenes.map((s) => {
-                            const isCustom =
-                              s.source === 'custom' ||
-                              Boolean(
-                                editableScript?.scenes.find(
-                                  (sc) => sc.scene_number === s.scene_number
-                                )?.custom_audio
-                              );
-                            return (
-                              <div
-                                key={s.scene_number}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-slate-800">
-                                    Scene {s.scene_number}
-                                  </span>
-                                  {isCustom && (
-                                    <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
-                                      Custom
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="font-mono text-slate-500">
-                                  {s.startTime.toFixed(2)}s → {s.endTime.toFixed(2)}s ({s.duration.toFixed(2)}s)
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
-                                    {uploadingAudioScene === s.scene_number ? (
-                                      <Loader2 className="h-3 w-3 animate-spin" />
-                                    ) : (
-                                      <Upload className="h-3 w-3" />
-                                    )}
-                                    Upload
-                                    <input
-                                      type="file"
-                                      accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac"
-                                      className="hidden"
-                                      onChange={(e) => {
-                                        const f = e.target.files?.[0];
-                                        if (f) handleUploadSceneAudio(s.scene_number, f);
-                                        e.currentTarget.value = '';
-                                      }}
-                                    />
-                                  </label>
-                                  {isCustom && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleClearCustomSceneAudio(s.scene_number)}
-                                      disabled={uploadingAudioScene === s.scene_number}
-                                      title="Revert to AI narrator TTS"
-                                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
-                                    >
-                                      <RotateCcw className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                  {s.audioFile ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => playSceneAudio(s.scene_number)}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                                    >
-                                      <Volume2 className="h-3 w-3" />
-                                      Play
-                                    </button>
-                                  ) : (
-                                    <span className="rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800">
-                                      Video Audio
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-5">
-                    {/* Expressive Voice Acting Tester */}
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h2 className="text-base font-bold text-slate-900">
-                            Expressive Acting Tester
-                          </h2>
-                          <p className="text-xs text-slate-600">
-                            Inline stage directions like <code className="font-mono font-semibold">(Confident, fast)</code>,{' '}
-                            <code className="font-mono font-semibold">(Excited)</code>, and{' '}
-                            <code className="font-mono font-semibold">(Sudden pause, high-pitched squeak)</code> change speed, pitch, volume, and pauses mid-sentence—and are stripped from captions automatically.
-                          </p>
-                        </div>
-                      </div>
-
-                      <textarea
-                        rows={4}
-                        ref={testerTextareaRef}
-                        value={expressionTestText}
-                        onChange={(e) => setExpressionTestText(e.target.value)}
-                        className="w-full rounded-xl border border-amber-200 bg-white p-3 text-xs leading-relaxed text-slate-800 focus:border-amber-400 focus:outline-none"
-                      />
-
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-1">
-                          {EXPRESSION_TAG_BUTTONS.map((btn) => (
-                            <button
-                              key={btn.tag}
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() =>
-                                applyCueToField(
-                                  testerTextareaRef.current,
-                                  expressionTestText,
-                                  btn.tag,
-                                  setExpressionTestText
-                                )
-                              }
-                              className="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
-                            >
-                              {btn.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handlePreviewVoice(expressionTestText)}
-                          disabled={previewingExpressive || !expressionTestText.trim()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                        >
-                          {previewingExpressive ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                          )}
-                          Audition Expressive Line
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h2 className="text-lg font-bold text-slate-900">Subtitles (.srt / .ass)</h2>
-                        <p className="text-xs text-slate-500">
-                          Applied only during video render when &ldquo;Burn Karaoke Captions&rdquo; is enabled.
-                        </p>
-                      </div>
-                      {detail.captionsSrt && (
-                        <a
-                          href={`/api/projects/${encodeURIComponent(
-                            summary.name
-                          )}/files/audio/captions.srt`}
-                          download={`${summary.name}_captions.srt`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          .SRT
-                        </a>
-                      )}
-                    </div>
-
-                    <div>
-                      <p className="mb-1 text-xs font-semibold text-slate-500">SRT Preview</p>
-                      <pre className="h-64 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-700 whitespace-pre-wrap">
-                        {detail.captionsSrt ||
-                          'No captions generated yet. Generate audio with karaoke subtitles enabled.'}
-                      </pre>
-                    </div>
-
-                    <div>
-                      <p className="mb-1 text-xs font-semibold text-slate-500">
-                        ASS Karaoke Script (9:16 Safe Center-Bottom Zone)
-                      </p>
-                      <pre className="h-44 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-emerald-300 whitespace-pre-wrap">
-                        {detail.captionsAss || 'No .ass captions generated yet.'}
-                      </pre>
-                    </div>
-                  </div>
-                  </div>
+                  <VoicesTab
+                    projectName={summary.name}
+                    script={editableScript}
+                    settings={{ provider: ttsProvider, voice: ttsVoice, speed: ttsSpeed, pitchHz: ttsPitchHz }}
+                    onSettingsChange={updateVoiceSettings}
+                    onNarrationChange={(i, text) => handleSceneChange(i, 'narration_segment', text)}
+                    hasGoogleKey={hasGoogleKey}
+                    generateCaptions={generateCaptions}
+                    onGenerateCaptionsChange={setGenerateCaptions}
+                    generatingAudio={generatingAudio}
+                    onGenerate={handleGenerateAudio}
+                    logs={logs}
+                    audioManifest={detail.audioManifest}
+                    uploadingAudioScene={uploadingAudioScene}
+                    onUploadSceneAudio={handleUploadSceneAudio}
+                    onClearCustomSceneAudio={handleClearCustomSceneAudio}
+                    captionsSrt={detail.captionsSrt}
+                    captionsAss={detail.captionsAss}
+                    mediaBust={mediaBust}
+                    onError={(msg) => showToast('err', msg)}
+                  />
                 </motion.div>
               )}
 
@@ -2310,6 +1891,7 @@ export default function StickShortsStudioPage() {
               )}
             </AnimatePresence>
           </div>
+          </>
         )}
       </main>
 
