@@ -23,8 +23,11 @@ StickShorts/
 ## Quick Start (Next.js Studio UI)
 
 ```bash
+npm install
 npm run dev
 ```
+
+FFmpeg and FFprobe don't need a separate install: `npm install` adds bundled copies (`ffmpeg-static`, `@ffprobe-installer/ffprobe`). If FFmpeg is already installed on your computer, that one is used instead.
 
 Open `http://localhost:3000` to create projects, edit scenes, copy prompts, drag-and-drop `scene_X.png` illustrations (or generate stick-figure test placeholders), synthesize voiceovers, preview karaoke captions, and render + preview `final_short.mp4`.
 
@@ -82,4 +85,5 @@ Copy `.env.example` to `.env` to customize TTS or optional AI script splitting:
 - `GOOGLE_APPLICATION_CREDENTIALS` or `GOOGLE_TTS_API_KEY` (optional Google Cloud TTS)
 - `EDGE_TTS_VOICE` (defaults to `en-US-AndrewNeural`)
 - `TTS_SPEED` (defaults to `1.1`)
+- `FFMPEG_PATH` / `FFPROBE_PATH` (optional: point to specific FFmpeg/FFprobe binaries)
 - `GEMINI_API_KEY` / `OPENAI_API_KEY` (optional AI-assisted script splitting in `npm run new`)
